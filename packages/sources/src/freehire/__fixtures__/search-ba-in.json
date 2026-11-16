@@ -1,0 +1,182 @@
+{
+  "data": [
+    {
+      "public_slug": "business-analyst-allblue-technologies-u4hl6az3",
+      "source": "naukri",
+      "manually_added": false,
+      "external_id": "3:161126024552",
+      "url": "https://www.naukri.com/job-listings-business-analyst-allblue-technologies-chennai-3-to-5-years-161126024552?utm_source=freehire.me",
+      "title": "Business Analyst",
+      "company": "Allblue Technologies",
+      "company_slug": "allblue-technologies",
+      "location": "Chennai",
+      "description": "*About the Role*\n\nAiiBlue Technologies is a product development company hiring a Business Analyst/ Product Analyst to be the link between our software developers, marketing team and other stakeholders. You will turn business needs into clear requirements, track every project from start to finish, and report progress to the Leadership Team.\n\n*Key Responsibilities*\n\n*Primary*\n\n* Act as the main point of contact between the leadership team & executives within the CTO.\n* Gather, analyse, and document business and product requirements (BRDs, FRDs, user stories, acceptance criteria).\n* Manage requir…",
+      "countries": ["in"],
+      "regions": ["apac"],
+      "work_mode": "onsite",
+      "skills": ["acceptance-criteria", "agile", "ai", "analytics", "api", "confluence"],
+      "cities": ["Chennai"],
+      "metros": ["Chennai (IN)"],
+      "collections": [],
+      "perks": [],
+      "engagement": [],
+      "is_tech": "tech",
+      "posted_at": "2026-11-16T14:58:52Z",
+      "created_at": "2026-11-16T17:26:26Z",
+      "updated_at": "2026-11-16T18:01:56Z",
+      "last_seen_at": "2026-11-16T17:26:26Z",
+      "closed_at": null,
+      "enrichment": {
+        "summary": "Allblue Technologies, a product development company in Chennai, is hiring a Business Analyst/Product Analyst (3–5 yrs) to gather and document requirements, coordinate work across the SDLC, track timelines and risks, and report progress to the CTO using tools like Jira, Confluence, Excel, Figma and SQL.",
+        "employment_type": "full_time",
+        "salary_min": 50000,
+        "salary_max": 50000,
+        "salary_currency": "INR",
+        "salary_period": "year",
+        "experience_years_min": 3,
+        "education_level": "bachelor",
+        "category": "business_analysis",
+        "posting_language": "en",
+        "company_type": "product",
+        "requirements": [
+          {
+            "text": "Requirements gathering, documentation and stakeholder management",
+            "priority": "required"
+          },
+          {
+            "text": "Product life cycle, SDLC and Agile/Scrum methodologies",
+            "priority": "required"
+          }
+        ]
+      },
+      "enriched_at": "2026-11-16T18:01:56Z",
+      "enrichment_version": 2,
+      "view_count": 0,
+      "applied_count": 0,
+      "upvote_count": 0,
+      "downvote_count": 0,
+      "my_vote": 0,
+      "reality": {
+        "class": "fresh",
+        "age_days": 0,
+        "repost_count": 1,
+        "mass_posting_count": 1,
+        "fake_freshness": false
+      }
+    },
+    {
+      "public_slug": "business-analyst-osel-devices-limited-kdr6ifuy",
+      "source": "naukri",
+      "manually_added": false,
+      "external_id": "3:161126507455",
+      "url": "https://www.naukri.com/job-listings-business-analyst-osel-devices-limited-noida-greater-noida-0-to-5-years-161126507455?utm_source=freehire.me",
+      "title": "Business Analyst",
+      "company": "Osel Devices Limited",
+      "company_slug": "osel-devices",
+      "location": "Noida; Greater Noida",
+      "description": "*Overview:* A Business Analyst plays a crucial role in bridging the gap between business goals and technology solutions. They analyze business processes, identify needs, and provide data-driven recommendations to improve efficiency, productivity, and profitability. This role requires a combination of business acumen, analytical skills, and communication abilities to collaborate with stakeholders across various departments.\n*Key Responsibilities:*\n\n* Requirements Gathering:\n\n* Collaborate with stakeholders to understand business objectives, processes, and requirements.\n\n* Conduct interviews, wo…",
+      "countries": ["in"],
+      "regions": ["apac"],
+      "work_mode": "onsite",
+      "skills": [
+        "accessibility",
+        "agile",
+        "data-visualization",
+        "jira",
+        "process-improvement",
+        "process-modeling"
+      ],
+      "cities": ["Greater Noida", "Noida"],
+      "metros": ["Delhi (IN)"],
+      "collections": [],
+      "perks": [],
+      "engagement": [],
+      "is_tech": "tech",
+      "posted_at": "2026-11-16T13:14:41Z",
+      "created_at": "2026-11-16T17:26:47Z",
+      "updated_at": "2026-11-16T17:26:47Z",
+      "last_seen_at": "2026-11-16T17:26:47Z",
+      "closed_at": null,
+      "enrichment": {
+        "employment_type": "full_time",
+        "category": "business_analysis",
+        "posting_language": "en"
+      },
+      "enriched_at": null,
+      "enrichment_version": 0,
+      "view_count": 0,
+      "applied_count": 0,
+      "upvote_count": 0,
+      "downvote_count": 0,
+      "my_vote": 0,
+      "reality": {
+        "class": "fresh",
+        "age_days": 0,
+        "repost_count": 1,
+        "mass_posting_count": 1,
+        "fake_freshness": false
+      }
+    },
+    {
+      "public_slug": "business-analyst-haven-infoline-6sr4a46i",
+      "source": "naukri",
+      "manually_added": false,
+      "external_id": "3:161126013633",
+      "url": "https://www.naukri.com/job-listings-business-analyst-haven-infoline-mumbai-all-areas-2-to-3-years-161126013633?utm_source=freehire.me",
+      "title": "Business Analyst",
+      "company": "Haven Infoline",
+      "company_slug": "haven-infoline",
+      "location": "Mumbai (All Areas)",
+      "description": "*Key Responsibilities*\n\n*1. Requirement Gathering & Documentation*\n\n* Run requirement discovery sessions with clients and internal stakeholders to understand business needs and expected outcomes.\n* Prepare and maintain the BRD (Business Requirement Document), FRD (Functional Requirement Document) and PRD (Product Requirement Document).\n* Define user flows and screen behaviours so that design and engineering teams have clear, unambiguous inputs.\n* Conduct requirement walk-throughs with the client and the internal team, and capture clarifications and changes in writing.\n\n*2. Scope & Feasibility …",
+      "countries": ["in"],
+      "regions": ["apac"],
+      "work_mode": "onsite",
+      "skills": [
+        "acceptance-criteria",
+        "root-cause-analysis",
+        "stakeholder-management",
+        "user-flows"
+      ],
+      "cities": ["Mumbai"],
+      "metros": ["Mumbai (IN)"],
+      "collections": [],
+      "perks": [],
+      "engagement": [],
+      "is_tech": "tech",
+      "posted_at": "2026-11-16T10:12:48Z",
+      "created_at": "2026-11-16T17:26:31Z",
+      "updated_at": "2026-11-16T17:26:31Z",
+      "last_seen_at": "2026-11-16T17:26:31Z",
+      "closed_at": null,
+      "enrichment": {
+        "employment_type": "full_time",
+        "salary_min": 500000,
+        "salary_max": 600000,
+        "salary_currency": "INR",
+        "salary_period": "year",
+        "experience_years_min": 2,
+        "category": "business_analysis",
+        "posting_language": "en"
+      },
+      "enriched_at": null,
+      "enrichment_version": 0,
+      "view_count": 0,
+      "applied_count": 0,
+      "upvote_count": 0,
+      "downvote_count": 0,
+      "my_vote": 0,
+      "reality": {
+        "class": "fresh",
+        "age_days": 0,
+        "repost_count": 1,
+        "mass_posting_count": 1,
+        "fake_freshness": false
+      }
+    }
+  ],
+  "meta": {
+    "total": 20951,
+    "limit": 50,
+    "offset": 0
+  }
+}

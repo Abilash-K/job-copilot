@@ -100,3 +100,16 @@ describe("triage schema", () => {
     expect(SCORE_RUBRIC).toBe(md);
   });
 });
+
+import { parseSettings } from "./settings.js";
+describe("settings", () => {
+  it("defaults and tolerates bad stored values", () => {
+    const s = parseSettings(null);
+    expect(s.queries).toHaveLength(4);
+    expect(s.sources.apify.monthlyBudgetUsd).toBe(4.5);
+    expect(s.sources.linkedin.maxRunsPerDay).toBe(2);
+    const t = parseSettings({ dailyLlmRequests: "lots", queries: ["business analyst"] });
+    expect(t.dailyLlmRequests).toBe(45);
+    expect(t.queries).toEqual(["business analyst"]);
+  });
+});

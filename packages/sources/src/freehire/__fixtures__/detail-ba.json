@@ -1,0 +1,66 @@
+{
+  "data": {
+    "public_slug": "business-analyst-allblue-technologies-u4hl6az3",
+    "source": "naukri",
+    "manually_added": false,
+    "external_id": "3:161126024552",
+    "url": "https://www.naukri.com/job-listings-business-analyst-allblue-technologies-chennai-3-to-5-years-161126024552?utm_source=freehire.me",
+    "title": "Business Analyst",
+    "company": "Allblue Technologies",
+    "company_slug": "allblue-technologies",
+    "location": "Chennai",
+    "description": "<p> </p><p><strong>About the Role</strong></p><p>AiiBlue Technologies is a product development company hiring a Business Analyst/ Product Analyst to be the link between our software developers, marketing team and other stakeholders. You will turn business needs into clear requirements, track every project from start to finish, and report progress to the Leadership Team.</p><br/><p><strong>Key Responsibilities</strong></p><p><strong>Primary</strong></p><ul><li> Act as the main point of contact between the leadership team &amp; executives within the CTO.</li><li> Gather, analyse, and document bu…",
+    "countries": ["in"],
+    "regions": ["apac"],
+    "work_mode": "onsite",
+    "skills": ["acceptance-criteria", "agile", "ai", "analytics", "api", "confluence"],
+    "cities": ["Chennai"],
+    "metros": ["Chennai (IN)"],
+    "collections": [],
+    "perks": [],
+    "engagement": [],
+    "is_tech": "tech",
+    "posted_at": "2026-11-16T14:58:52Z",
+    "created_at": "2026-11-16T17:26:26Z",
+    "updated_at": "2026-11-16T18:01:56Z",
+    "last_seen_at": "2026-11-16T17:26:26Z",
+    "closed_at": null,
+    "enrichment": {
+      "summary": "Allblue Technologies, a product development company in Chennai, is hiring a Business Analyst/Product Analyst (3–5 yrs) to gather and document requirements, coordinate work across the SDLC, track timelines and risks, and report progress to the CTO using tools like Jira, Confluence, Excel, Figma and SQL.",
+      "employment_type": "full_time",
+      "salary_min": 50000,
+      "salary_max": 50000,
+      "salary_currency": "INR",
+      "salary_period": "year",
+      "experience_years_min": 3,
+      "education_level": "bachelor",
+      "category": "business_analysis",
+      "posting_language": "en",
+      "company_type": "product",
+      "requirements": [
+        {
+          "text": "Requirements gathering, documentation and stakeholder management",
+          "priority": "required"
+        },
+        {
+          "text": "Product life cycle, SDLC and Agile/Scrum methodologies",
+          "priority": "required"
+        }
+      ]
+    },
+    "enriched_at": "2026-11-16T18:01:56Z",
+    "enrichment_version": 2,
+    "view_count": 0,
+    "applied_count": 0,
+    "upvote_count": 0,
+    "downvote_count": 0,
+    "my_vote": 0,
+    "reality": {
+      "class": "fresh",
+      "age_days": 0,
+      "repost_count": 1,
+      "mass_posting_count": 1,
+      "fake_freshness": false
+    }
+  }
+}

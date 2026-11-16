@@ -1,0 +1,138 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "59d97c21-ad1c-4529-ade4-b553a9960e39",
+      "title": "Data Analyst",
+      "department": "Data",
+      "team": "Data",
+      "employmentType": "FullTime",
+      "location": "Bengaluru, India",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-11T14:43:24.786+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Karnataka",
+          "addressCountry": "India",
+          "addressLocality": "Bengaluru"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/certifyos/59d97c21-ad1c-4529-ade4-b553a9960e39",
+      "applyUrl": "https://jobs.ashbyhq.com/certifyos/59d97c21-ad1c-4529-ade4-b553a9960e39/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>About CertifyOS</strong></p><p style=\"min-height:1.5em\">CertifyOS is building the data infrastructure that powers modern healthcare.</p><p style=\"min-height:1.5em\">Today, healthcare organizations rely on fragmented and outdated provider data. This creates unnecessary administrative work, regulatory risk, and higher costs across the system. We’re solving that pro",
+      "descriptionPlain": "About CertifyOS\n\nCertifyOS is building the data infrastructure that powers modern healthcare.\n\nToday, healthcare organizations rely on fragmented and outdated provider data. This creates unnecessary administrative work, regulatory risk, and higher costs across the system. We’re solving that problem.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "759dbd75-07dd-4e64-adf0-7ed47104c605",
+      "title": "Operations Analyst, India ",
+      "department": "Operations",
+      "team": "Operations",
+      "employmentType": "FullTime",
+      "location": "Pune, India",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-19T08:02:58.355+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Maharashtra",
+          "addressCountry": "India",
+          "addressLocality": "Pune"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/certifyos/759dbd75-07dd-4e64-adf0-7ed47104c605",
+      "applyUrl": "https://jobs.ashbyhq.com/certifyos/759dbd75-07dd-4e64-adf0-7ed47104c605/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>About CertifyOS</strong></p><p style=\"min-height:1.5em\">CertifyOS is building the data infrastructure that powers modern healthcare.</p><p style=\"min-height:1.5em\">Today, healthcare organizations rely on fragmented and outdated provider data. This creates unnecessary administrative work, regulatory risk, and higher costs across the system. We’re solving that pro",
+      "descriptionPlain": "About CertifyOS\n\nCertifyOS is building the data infrastructure that powers modern healthcare.\n\nToday, healthcare organizations rely on fragmented and outdated provider data. This creates unnecessary administrative work, regulatory risk, and higher costs across the system. We’re solving that problem.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "80edfae8-3832-416a-9a07-df13a0691a49",
+      "title": "Operations Analyst, Credentialing",
+      "department": "Operations",
+      "team": "Operations",
+      "employmentType": "FullTime",
+      "location": "Remote US",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-09-01T17:43:40.576+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressCountry": "United States"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/certifyos/80edfae8-3832-416a-9a07-df13a0691a49",
+      "applyUrl": "https://jobs.ashbyhq.com/certifyos/80edfae8-3832-416a-9a07-df13a0691a49/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>About CertifyOS</strong></p><p style=\"min-height:1.5em\">CertifyOS is building the data infrastructure that powers modern healthcare.</p><p style=\"min-height:1.5em\">Today, healthcare organizations rely on fragmented and outdated provider data. This creates unnecessary administrative work, regulatory risk, and higher costs across the system. We’re solving that pro",
+      "descriptionPlain": "About CertifyOS\n\nCertifyOS is building the data infrastructure that powers modern healthcare.\n\nToday, healthcare organizations rely on fragmented and outdated provider data. This creates unnecessary administrative work, regulatory risk, and higher costs across the system. We’re solving that problem.",
+      "compensation": {
+        "compensationTierSummary": "$40K – $45K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "$40K - $45K",
+        "compensationTiers": [
+          {
+            "id": "c22cda0a-9863-4b68-8d8b-ec44c5a104ae",
+            "tierSummary": "Base Salary $40K – $45K • Offers Equity",
+            "title": null,
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "e7222635-351d-4a5a-93b4-905fdf830bfc",
+                "summary": "Base Salary $40K – $45K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 40000,
+                "maxValue": 45000
+              },
+              {
+                "id": "ac674e3e-d38d-47d8-8219-c56f7cd404b5",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 40000,
+            "maxValue": 45000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    }
+  ]
+}

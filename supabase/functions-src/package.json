@@ -9,7 +9,9 @@
   "dependencies": {
     "@jc/core": "workspace:*",
     "@jc/llm": "workspace:*",
-    "zod": "^3.25.0"
+    "zod": "^3.25.0",
+    "@jc/runner": "workspace:*",
+    "@jc/sources": "workspace:*"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2"

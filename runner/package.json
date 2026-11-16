@@ -11,6 +11,10 @@
     "@jc/core": "workspace:*",
     "@jc/llm": "workspace:*",
     "@jc/sources": "workspace:*",
-    "zod": "^3.25.0"
+    "zod": "^3.25.0",
+    "@supabase/supabase-js": "^2"
+  },
+  "exports": {
+    "./orchestrate": "./src/orchestrate.ts"
   }
 }

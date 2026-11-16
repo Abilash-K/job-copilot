@@ -7,6 +7,8 @@ export default tseslint.config(
   {
     ignores: [
       "**/dist/**",
+      ".vercel/**",
+      ".claude/**",
       "upstream/**",
       "design/**",
       "**/playwright-report/**",

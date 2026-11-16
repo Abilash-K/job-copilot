@@ -1,24 +1,32 @@
-# Runner workflow (spec sections 3 and 10). Phase 0: manual `ping` only.
-# Phase 2 adds fetch/rank (dispatched by Supabase pg_cron → dispatch-run); Phase 3 adds tailor (TeX Live).
+# Runner (spec sections 3 and 10). Dispatched by the Edge Function `dispatch-run`
+# (pg_cron schedules and the "Fetch now" button) or by hand. Same code as `pnpm runner` locally.
 name: Runner
 on:
   workflow_dispatch:
     inputs:
       kind:
-        description: "ping | fetch | rank | tailor"
-        default: ping
+        description: "fetch | rank | ping"
+        default: fetch
         required: true
+      sources:
+        description: "all | free | apify | comma list (linkedin,adzuna,...)"
+        default: all
+        required: false
+      run_id:
+        description: "runs.id created by dispatch-run (optional)"
+        required: false
       user_id:
-        description: "Supabase user id"
+        description: "Supabase user id (optional; default = every profile)"
         required: false
 
 concurrency:
-  group: runner-${{ inputs.user_id }}-${{ inputs.kind }}
+  group: runner-${{ inputs.user_id || 'all' }}-${{ inputs.kind }}-${{ inputs.sources }}
+  cancel-in-progress: false
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -27,12 +35,22 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm runner ${{ inputs.kind }}
+      - name: Run
+        run: |
+          args=("${{ inputs.kind }}")
+          if [ "${{ inputs.kind }}" = "fetch" ]; then args+=(--source "${{ inputs.sources || 'all' }}"); fi
+          if [ -n "${{ inputs.run_id }}" ]; then args+=(--run-id "${{ inputs.run_id }}"); fi
+          if [ -n "${{ inputs.user_id }}" ]; then args+=(--user "${{ inputs.user_id }}"); fi
+          pnpm --filter @jc/runner start "${args[@]}"
         env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           MODEL_TRIAGE: ${{ vars.MODEL_TRIAGE }}
           MODEL_TAILOR: ${{ vars.MODEL_TAILOR }}
           MODEL_REVIEW: ${{ vars.MODEL_REVIEW }}
           OPENROUTER_APP_URL: ${{ vars.OPENROUTER_APP_URL }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          APIFY_MONTHLY_BUDGET_USD: ${{ vars.APIFY_MONTHLY_BUDGET_USD }}

@@ -8,3 +8,5 @@ design/
 packages/core/src/generated/
 supabase/functions/*/handler.js
 tools/fixtures/
+.vercel/
+.claude/

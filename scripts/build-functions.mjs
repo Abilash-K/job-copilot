@@ -1,9 +1,12 @@
 // Bundles shared TS (supabase/functions-src) into Deno-runnable ESM next to each Edge Function entry.
 import { build } from "esbuild";
-const fns = ["jobs"];
-for (const fn of fns) {
+const fns = [
+  ["jobs", "jobs"],
+  ["dispatch", "dispatch-run"],
+];
+for (const [src, fn] of fns) {
   await build({
-    entryPoints: [`supabase/functions-src/${fn}.ts`],
+    entryPoints: [`supabase/functions-src/${src}.ts`],
     outfile: `supabase/functions/${fn}/handler.js`,
     bundle: true,
     format: "esm",

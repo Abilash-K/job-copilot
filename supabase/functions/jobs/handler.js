@@ -5163,6 +5163,9 @@ ${i.resumeText}` : "",
     { role: "user", content: user }
   ];
 }
+var BatchTriageSchema = external_exports.object({
+  results: external_exports.array(TriageSchema.and(external_exports.object({ job_id: external_exports.string() }))).min(1)
+});
 
 // packages/core/src/coverage.ts
 function latexToText(tex) {
@@ -5333,13 +5336,11 @@ async function scoreJob(repo, llm, jobId, opts = {}) {
   if (!job.description || job.description.length < 50) return { outcome: "no_description" };
   const prev = await repo.latestScore(jobId, "triage");
   if (prev && !opts.force) return { outcome: "cached", score: prev };
-  const profile = await repo.getProfile();
-  const weights = WeightsSchema.safeParse(profile.weights).success ? profile.weights : DEFAULT_WEIGHTS;
-  const resumeText = profile.master_resume_tex ? latexToText(profile.master_resume_tex) : "";
+  const ctx = await scoringContext(repo);
   const messages = buildTriageMessages({
     rubricMd: SCORE_RUBRIC,
-    profileMd: profile.profile_md ?? "",
-    resumeText,
+    profileMd: ctx.profileMd,
+    resumeText: ctx.resumeText,
     job: {
       title: job.title,
       company: job.company,
@@ -5359,10 +5360,22 @@ async function scoreJob(repo, llm, jobId, opts = {}) {
       };
     throw e;
   }
-  const outcome = evaluateTriage(data, weights);
-  const coverage = data.keywords.length && resumeText ? keywordCoverage(data.keywords, resumeText).coverage : null;
+  const r = await applyTriage(repo, job, data, model, ctx);
+  return { outcome: "scored", ...r };
+}
+async function scoringContext(repo) {
+  const profile = await repo.getProfile();
+  return {
+    weights: WeightsSchema.safeParse(profile.weights).success ? profile.weights : DEFAULT_WEIGHTS,
+    resumeText: profile.master_resume_tex ? latexToText(profile.master_resume_tex) : "",
+    profileMd: profile.profile_md ?? ""
+  };
+}
+async function applyTriage(repo, job, data, model, ctx) {
+  const outcome = evaluateTriage(data, ctx.weights);
+  const coverage = data.keywords.length && ctx.resumeText ? keywordCoverage(data.keywords, ctx.resumeText).coverage : null;
   const score2 = {
-    job_id: jobId,
+    job_id: job.id,
     kind: "triage",
     ...data.scores,
     location_verdict: data.location,
@@ -5389,8 +5402,8 @@ async function scoreJob(repo, llm, jobId, opts = {}) {
     patch.skip_kind = outcome.vetoed ? "excluded" : null;
     patch.status_reason = outcome.vetoReason;
   }
-  if (Object.keys(patch).length) await repo.updateJob(jobId, patch);
-  return { outcome: "scored", score: score2, status, vetoed: outcome.vetoed };
+  if (Object.keys(patch).length) await repo.updateJob(job.id, patch);
+  return { score: score2, status, vetoed: outcome.vetoed };
 }
 
 // packages/core/src/supabaseRepo.ts
@@ -5483,6 +5496,50 @@ var SupabaseRepo = class {
     return p ?? { profile_md: null, master_resume_tex: null, weights: null };
   }
 };
+
+// packages/core/src/settings.ts
+var ApifySiteSchema = external_exports.object({
+  enabled: external_exports.boolean().default(false),
+  actorId: external_exports.string().default(""),
+  input: external_exports.record(external_exports.string(), external_exports.unknown()).default({}),
+  maxItems: external_exports.number().int().min(1).max(200).default(25),
+  pricePer1000: external_exports.number().min(0).default(1),
+  startFeeUsd: external_exports.number().min(0).default(5e-3),
+  detailMode: external_exports.boolean().default(false)
+});
+var AppSettingsSchema = FiltersSchema.extend({
+  queries: external_exports.array(external_exports.string().min(2)).default([
+    "business analyst",
+    "associate business analyst",
+    "product analyst",
+    "business systems analyst"
+  ]),
+  searchLocations: external_exports.array(external_exports.object({ location: external_exports.string(), remote: external_exports.boolean().default(false) })).default([
+    { location: "Chennai, Tamil Nadu, India", remote: false },
+    { location: "India", remote: true }
+  ]),
+  sources: external_exports.object({
+    linkedin: external_exports.object({
+      enabled: external_exports.boolean().default(true),
+      maxRunsPerDay: external_exports.number().int().min(0).default(2),
+      /** Spec decision 4: ≤ 4 queries × 25 results per run. */
+      maxQueries: external_exports.number().int().min(1).max(4).default(4),
+      location: external_exports.string().default("Chennai, Tamil Nadu, India")
+    }).default({}),
+    watchlist: external_exports.object({ enabled: external_exports.boolean().default(true) }).default({}),
+    adzuna: external_exports.object({ enabled: external_exports.boolean().default(true) }).default({}),
+    freehire: external_exports.object({ enabled: external_exports.boolean().default(true) }).default({}),
+    apify: external_exports.object({
+      monthlyBudgetUsd: external_exports.number().min(0).max(5).default(4.5),
+      naukri: ApifySiteSchema.default({}),
+      indeed: ApifySiteSchema.default({}),
+      wellfound: ApifySiteSchema.default({}),
+      linkedin: ApifySiteSchema.default({})
+    }).default({})
+  }).default({}),
+  dailyLlmRequests: external_exports.number().int().min(1).max(1e3).default(45),
+  llmBatchSize: external_exports.number().int().min(1).max(10).default(5)
+});
 
 // packages/llm/src/openrouter.ts
 var OPENROUTER_BASE = "https://openrouter.ai/api/v1";

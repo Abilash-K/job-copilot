@@ -211,7 +211,7 @@ export type ScoreResult =
   | { outcome: "no_description" };
 
 /** Statuses a (re-)score may move. Anything the user has acted on keeps its status. */
-const SCORABLE: JobStatus[] = ["new", "ranked", "skipped"];
+export const SCORABLE: JobStatus[] = ["new", "ranked", "skipped"];
 
 export async function scoreJob(
   repo: Repo,
@@ -225,15 +225,11 @@ export async function scoreJob(
   const prev = await repo.latestScore(jobId, "triage");
   if (prev && !opts.force) return { outcome: "cached", score: prev }; // never re-score unless forced (rank_state rule)
 
-  const profile = await repo.getProfile();
-  const weights: Weights = WeightsSchema.safeParse(profile.weights).success
-    ? (profile.weights as Weights)
-    : DEFAULT_WEIGHTS;
-  const resumeText = profile.master_resume_tex ? latexToText(profile.master_resume_tex) : "";
+  const ctx = await scoringContext(repo);
   const messages = buildTriageMessages({
     rubricMd: SCORE_RUBRIC,
-    profileMd: profile.profile_md ?? "",
-    resumeText,
+    profileMd: ctx.profileMd,
+    resumeText: ctx.resumeText,
     job: {
       title: job.title,
       company: job.company,
@@ -254,12 +250,42 @@ export async function scoreJob(
       };
     throw e;
   }
+  const r = await applyTriage(repo, job, data, model, ctx);
+  return { outcome: "scored", ...r };
+}
 
-  const outcome = evaluateTriage(data, weights);
+export interface ScoringContext {
+  weights: Weights;
+  resumeText: string;
+  profileMd: string;
+}
+
+export async function scoringContext(repo: Repo): Promise<ScoringContext> {
+  const profile = await repo.getProfile();
+  return {
+    weights: WeightsSchema.safeParse(profile.weights).success
+      ? (profile.weights as Weights)
+      : DEFAULT_WEIGHTS,
+    resumeText: profile.master_resume_tex ? latexToText(profile.master_resume_tex) : "",
+    profileMd: profile.profile_md ?? "",
+  };
+}
+
+/** Turn a validated triage reply into a stored score + status change (shared by single and batch scoring). */
+export async function applyTriage(
+  repo: Repo,
+  job: JobRow,
+  data: Triage,
+  model: string,
+  ctx: ScoringContext,
+): Promise<{ score: ScoreRow; status: JobStatus; vetoed: boolean }> {
+  const outcome = evaluateTriage(data, ctx.weights);
   const coverage =
-    data.keywords.length && resumeText ? keywordCoverage(data.keywords, resumeText).coverage : null;
+    data.keywords.length && ctx.resumeText
+      ? keywordCoverage(data.keywords, ctx.resumeText).coverage
+      : null;
   const score: ScoreRow = {
-    job_id: jobId,
+    job_id: job.id,
     kind: "triage",
     ...data.scores,
     location_verdict: data.location,
@@ -287,6 +313,6 @@ export async function scoreJob(
     patch.skip_kind = outcome.vetoed ? "excluded" : null;
     patch.status_reason = outcome.vetoReason;
   }
-  if (Object.keys(patch).length) await repo.updateJob(jobId, patch);
-  return { outcome: "scored", score, status, vetoed: outcome.vetoed };
+  if (Object.keys(patch).length) await repo.updateJob(job.id, patch);
+  return { score, status, vetoed: outcome.vetoed };
 }

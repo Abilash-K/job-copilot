@@ -1,0 +1,222 @@
+[
+  {
+    "company": "FourKites",
+    "ats": "greenhouse",
+    "boardSlug": "fourkites",
+    "careersUrl": "https://job-boards.greenhouse.io/fourkites",
+    "verified": true,
+    "openJobs": 13,
+    "matchingNow": 0,
+    "notes": "Verified live 2026-11-16: feed 200; 5 open in Chennai, 5 India/remote-India. Supply-chain visibility SaaS; large Chennai engineering/product centre (roles often \"Chennai or Remote, India\")."
+  },
+  {
+    "company": "Toast",
+    "ats": "greenhouse",
+    "boardSlug": "toast",
+    "careersUrl": "https://job-boards.greenhouse.io/toast",
+    "verified": true,
+    "openJobs": 347,
+    "matchingNow": 1,
+    "notes": "Verified live 2026-11-16: feed 200; 11 open in Chennai, 21 India/remote-India. Restaurant-tech; Chennai is a major Toast India hub."
+  },
+  {
+    "company": "Freshworks",
+    "ats": "smartrecruiters",
+    "boardSlug": "Freshworks",
+    "careersUrl": "https://www.freshworks.com/company/careers/",
+    "verified": true,
+    "openJobs": 120,
+    "matchingNow": 0,
+    "notes": "Verified live 2026-11-16: feed 200; 16 open in Chennai, 32 India/remote-India. Chennai-HQ SaaS. CAUTION: api.smartrecruiters.com/robots.txt disallows * (only LinkedInBot allowed) although the Posting API is documented as public — owner to decide; low volume (1-2 list pages + details for matches only)."
+  },
+  {
+    "company": "ValGenesis",
+    "ats": "lever",
+    "boardSlug": "valgenesis",
+    "careersUrl": "https://jobs.lever.co/valgenesis",
+    "verified": true,
+    "openJobs": 13,
+    "matchingNow": 0,
+    "notes": "Verified live 2026-11-16: feed 200; 11 open in Chennai, 12 India/remote-India. Life-sciences SaaS; most India roles in Chennai."
+  },
+  {
+    "company": "Capco",
+    "ats": "greenhouse",
+    "boardSlug": "capco",
+    "careersUrl": "https://job-boards.greenhouse.io/capco",
+    "verified": true,
+    "openJobs": 698,
+    "matchingNow": 11,
+    "notes": "Verified live 2026-11-16: feed 200; 17 open in Chennai, 123 India/remote-India. Consulting (Wipro-owned); many BA roles, Chennai + Bengaluru + Pune. Large board (~700 postings)."
+  },
+  {
+    "company": "Appian",
+    "ats": "greenhouse",
+    "boardSlug": "appian",
+    "careersUrl": "https://job-boards.greenhouse.io/appian",
+    "verified": true,
+    "openJobs": 154,
+    "matchingNow": 1,
+    "notes": "Verified live 2026-11-16: feed 200; 14 open in Chennai, 14 India/remote-India. Low-code platform; Chennai is its India centre."
+  },
+  {
+    "company": "Zuora",
+    "ats": "greenhouse",
+    "boardSlug": "zuora",
+    "careersUrl": "https://job-boards.greenhouse.io/zuora",
+    "verified": true,
+    "openJobs": 39,
+    "matchingNow": 2,
+    "notes": "Verified live 2026-11-16: feed 200; 7 open in Chennai, 7 India/remote-India. Subscription billing SaaS; Chennai office (Marketing Business Analyst open now)."
+  },
+  {
+    "company": "Gen Digital",
+    "ats": "ashby",
+    "boardSlug": "gen-digital",
+    "careersUrl": "https://jobs.ashbyhq.com/gen-digital",
+    "verified": true,
+    "openJobs": 92,
+    "matchingNow": 2,
+    "notes": "Verified live 2026-11-16: feed 200; 10 open in Chennai, 10 India/remote-India. Norton/Avast parent; Chennai roles. Large global board."
+  },
+  {
+    "company": "Twin Health",
+    "ats": "greenhouse",
+    "boardSlug": "twinhealth",
+    "careersUrl": "https://job-boards.greenhouse.io/twinhealth",
+    "verified": true,
+    "openJobs": 40,
+    "matchingNow": 0,
+    "notes": "Verified live 2026-11-16: feed 200; 6 open in Chennai, 8 India/remote-India. Health-tech; Chennai team."
+  },
+  {
+    "company": "Portcast",
+    "ats": "lever",
+    "boardSlug": "portcast",
+    "careersUrl": "https://jobs.lever.co/portcast",
+    "verified": true,
+    "openJobs": 9,
+    "matchingNow": 2,
+    "notes": "Verified live 2026-11-16: feed 200; 6 open in Chennai, 6 India/remote-India. Logistics SaaS startup; remote-friendly APAC roles listing Chennai."
+  },
+  {
+    "company": "Zafin",
+    "ats": "greenhouse",
+    "boardSlug": "zafinlabsamericasinc",
+    "careersUrl": "https://job-boards.greenhouse.io/zafinlabsamericasinc",
+    "verified": true,
+    "openJobs": 30,
+    "matchingNow": 3,
+    "notes": "Verified live 2026-11-16: feed 200; 3 open in Chennai, 15 India/remote-India. Banking SaaS; Trivandrum/Chennai."
+  },
+  {
+    "company": "Razorpay",
+    "ats": "greenhouse",
+    "boardSlug": "razorpaysoftwareprivatelimited",
+    "careersUrl": "https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited",
+    "verified": true,
+    "openJobs": 25,
+    "matchingNow": 1,
+    "notes": "Verified live 2026-11-16: feed 200; 1 open in Chennai, 1 India/remote-India. Fintech; mostly Bengaluru, occasional Chennai. Board slug is the legal-entity name."
+  },
+  {
+    "company": "Turing",
+    "ats": "greenhouse",
+    "boardSlug": "turing",
+    "careersUrl": "https://job-boards.greenhouse.io/turing",
+    "verified": true,
+    "openJobs": 44,
+    "matchingNow": 1,
+    "notes": "Verified live 2026-11-16: feed 200; 2 open in Chennai, 10 India/remote-India. AI/dev-talent company; India roles list Bengaluru/Chennai."
+  },
+  {
+    "company": "CommerceIQ",
+    "ats": "greenhouse",
+    "boardSlug": "commerceiq",
+    "careersUrl": "https://job-boards.greenhouse.io/commerceiq",
+    "verified": true,
+    "openJobs": 17,
+    "matchingNow": 0,
+    "notes": "Verified live 2026-11-16: feed 200; 1 open in Chennai, 9 India/remote-India. Retail e-commerce SaaS; occasional Chennai roles."
+  },
+  {
+    "company": "Sarvam AI",
+    "ats": "ashby",
+    "boardSlug": "sarvam",
+    "careersUrl": "https://jobs.ashbyhq.com/sarvam",
+    "verified": true,
+    "openJobs": 49,
+    "matchingNow": 0,
+    "notes": "Verified live 2026-11-16: feed 200; 4 open in Chennai, 49 India/remote-India. Indian AI startup (Ashby); Bengaluru + some Chennai."
+  },
+  {
+    "company": "Paytm",
+    "ats": "lever",
+    "boardSlug": "paytm",
+    "careersUrl": "https://jobs.lever.co/paytm",
+    "verified": true,
+    "openJobs": 206,
+    "matchingNow": 4,
+    "notes": "Verified live 2026-11-16: feed 200; 4 open in Chennai, 197 India/remote-India. Fintech; many Noida BA/product-analyst roles, a few Chennai."
+  },
+  {
+    "company": "CertifyOS",
+    "ats": "ashby",
+    "boardSlug": "certifyos",
+    "careersUrl": "https://jobs.ashbyhq.com/certifyos",
+    "verified": true,
+    "openJobs": 22,
+    "matchingNow": 2,
+    "notes": "Verified live 2026-11-16: feed 200; 0 open in Chennai, 13 India/remote-India. US health-tech; remote-India analyst roles (Ashby)."
+  },
+  {
+    "company": "Okta",
+    "ats": "greenhouse",
+    "boardSlug": "okta",
+    "careersUrl": "https://job-boards.greenhouse.io/okta",
+    "verified": true,
+    "openJobs": 359,
+    "matchingNow": 8,
+    "notes": "Verified live 2026-11-16: feed 200; 0 open in Chennai, 103 India/remote-India. Identity SaaS; Bengaluru GCC with business-systems/product analyst roles."
+  },
+  {
+    "company": "Rubrik",
+    "ats": "greenhouse",
+    "boardSlug": "rubrik",
+    "careersUrl": "https://job-boards.greenhouse.io/rubrik",
+    "verified": true,
+    "openJobs": 186,
+    "matchingNow": 4,
+    "notes": "Verified live 2026-11-16: feed 200; 0 open in Chennai, 35 India/remote-India. Data security; Bengaluru BA roles."
+  },
+  {
+    "company": "MongoDB",
+    "ats": "greenhouse",
+    "boardSlug": "mongodb",
+    "careersUrl": "https://job-boards.greenhouse.io/mongodb",
+    "verified": true,
+    "openJobs": 396,
+    "matchingNow": 5,
+    "notes": "Verified live 2026-11-16: feed 200; 0 open in Chennai, 75 India/remote-India. Database; Gurugram/Bengaluru business-systems analyst roles."
+  },
+  {
+    "company": "Glance",
+    "ats": "greenhouse",
+    "boardSlug": "glance",
+    "careersUrl": "https://job-boards.greenhouse.io/glance",
+    "verified": true,
+    "openJobs": 34,
+    "matchingNow": 1,
+    "notes": "Verified live 2026-11-16: feed 200; 0 open in Chennai, 21 India/remote-India. InMobi group consumer-tech; Bengaluru product analysts."
+  },
+  {
+    "company": "HackerRank",
+    "ats": "greenhouse",
+    "boardSlug": "hackerrank",
+    "careersUrl": "https://job-boards.greenhouse.io/hackerrank",
+    "verified": true,
+    "openJobs": 31,
+    "matchingNow": 1,
+    "notes": "Verified live 2026-11-16: feed 200; 0 open in Chennai, 20 India/remote-India. Dev-hiring SaaS; Bengaluru product analysts."
+  }
+]

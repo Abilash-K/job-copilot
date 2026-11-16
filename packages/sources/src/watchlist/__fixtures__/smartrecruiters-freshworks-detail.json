@@ -1,0 +1,91 @@
+{
+  "id": "744000141842029",
+  "name": "Lead - Business Systems Services",
+  "uuid": "20caf6f2-998f-47b0-87af-d86dc3c24d00",
+  "jobId": "57f4218d-3c6d-471f-8eb5-d7e8ce404928",
+  "jobAdId": "a21d6c3c-b6f5-4ec4-9c1e-6cf84dea02bf",
+  "defaultJobAd": true,
+  "refNumber": "P-1005833_2",
+  "company": {
+    "name": "Freshworks",
+    "identifier": "Freshworks"
+  },
+  "location": {
+    "city": "Chennai",
+    "country": "in",
+    "remote": false,
+    "hybrid": false,
+    "fullLocation": "Chennai, , India"
+  },
+  "customField": [
+    {
+      "fieldId": "618bba30fa9dfa25d877c58b",
+      "fieldLabel": "Brands",
+      "valueId": "default",
+      "valueLabel": "Freshworks"
+    },
+    {
+      "fieldId": "COUNTRY",
+      "fieldLabel": "Country/Region",
+      "valueId": "in",
+      "valueLabel": "India"
+    }
+  ],
+  "releasedDate": "2026-08-06T05:26:21.850Z",
+  "creator": {
+    "name": "",
+    "avatarUrl": ""
+  },
+  "postingUrl": "https://jobs.smartrecruiters.com/Freshworks/744000141842029-lead-business-systems-services",
+  "applyUrl": "https://jobs.smartrecruiters.com/Freshworks/744000141842029-lead-business-systems-services?oga=true",
+  "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/Freshworks/publication/20caf6f2-998f-47b0-87af-d86dc3c24d00?dcr_ci=Freshworks",
+  "jobAd": {
+    "sections": {
+      "companyDescription": {
+        "title": "Company Description",
+        "text": "<p>Organizations everywhere struggle under the crushing costs and complexities of “solutions” that promise to simplify their lives. To create a better experience for their customers and employees. To help them grow. Software is a choice that can make or break a business. Create better or worse experiences. Propel or throttle growth. Business software has become a blocker instead of ways to get wor"
+      },
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "<p>This role serves as the <strong>Solution Architect and strategic technical owner</strong> for the Customer Support technology ecosystem. The architect will partner closely with Customer Support Operations, Customer Experience (CX), Product, Engineering, and IT teams to design scalable, secure, and high-performing solutions across <strong>Freshdesk</strong>, customer support platforms, and enter"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<ul><li>7 - 12 years of IT experience with <strong>5+ years supporting or architecting enterprise Customer Support platforms</strong>.</li><li>Proven experience designing and implementing enterprise customer support solutions.</li><li>Hands-on experience with <strong>Freshdesk</strong> is highly preferred.</li><li>Experience with <strong>Zendesk, Salesforce Service Cloud, ServiceNow CSM, or simila"
+      },
+      "additionalInformation": {
+        "title": "Additional Information",
+        "text": "<div sr-tagline=\"\"></div><p>At Freshworks, we have fostered an environment that enables everyone to find their true potential, purpose, and passion, welcoming colleagues of all backgrounds, genders, sexual orientations, religions, and ethnicities. We are committed to providing equal opportunity and believe that diversity in the workplace creates a more vibrant, richer environment that boosts the g"
+      }
+    }
+  },
+  "compensation": {
+    "min": 0,
+    "max": 0,
+    "currency": "INR",
+    "period": "YEARLY"
+  },
+  "active": true,
+  "visibility": "PUBLIC",
+  "industry": {
+    "id": "it_and_services",
+    "label": "Information Technology And Services"
+  },
+  "function": {
+    "id": "other",
+    "label": "Other"
+  },
+  "experienceLevel": {
+    "id": "mid_senior_level",
+    "label": "Mid-Senior Level"
+  },
+  "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+  },
+  "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+  }
+}

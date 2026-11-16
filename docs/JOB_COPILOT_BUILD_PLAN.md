@@ -505,6 +505,8 @@ pnpm workspaces, TypeScript strict, ESLint + Prettier, and CI running typecheck,
 | 7 | Email | **No Gmail / email integration at all** | Not real-time enough. Removed everywhere. |
 | 8 | Naukri, Indeed, Wellfound | **Apify, within the free $5/month credit** | Section 4.2: swappable actors, hard budget cap (default $4.50), detail fetch only for jobs that pass filters. |
 | 9 | Freshness | **Near real-time** | Fetch now + watchlist every 30 min + frequent free-source polls (section 4.1). |
+| 10 | Resume/cover templates (2026-11-16) | **Owner's `resume.cls` is fixed; cover letter uses the same class** | `templates/resume/resume.cls` (not configurable). Master `.tex` targets it. Cover letter = `templates/cover/cover.tex` on the same class (pdflatex), replacing decision 3's upstream `cover.cls` + XeLaTeX. |
+| 11 | Mobile + UI (2026-11-16) | **HeroUI design system; section 9.1 mobile rules relaxed** | UI built with the HeroUI library / "HeroUI Figma Kit". Must stay usable on phones, but HeroUI patterns win over 9.1's specifics. |
 
 ## 15. Definition of done
 

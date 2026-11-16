@@ -98,4 +98,4 @@ jobs:
       - name: Apply new migrations
         run: supabase db push --remote --yes
       - name: Deploy Edge Functions (bundle is built + verified in the check job)
-        run: supabase functions deploy jobs --use-api --yes
+        run: supabase functions deploy --use-api --yes

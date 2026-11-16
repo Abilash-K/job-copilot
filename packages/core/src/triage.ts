@@ -110,3 +110,37 @@ export function buildTriageMessages(
     { role: "user", content: user },
   ];
 }
+
+/** Batch variant (spec 7 cost controls: several jobs per LLM call). Each job is tagged with its id. */
+export const BatchTriageSchema = z.object({
+  results: z.array(TriageSchema.and(z.object({ job_id: z.string() }))).min(1),
+});
+
+export function buildBatchTriageMessages(
+  i: Omit<TriagePromptInput, "job"> & { jobs: (TriagePromptInput["job"] & { id: string })[] },
+): { role: "system" | "user"; content: string }[] {
+  const [single] = buildTriageMessages({ ...i, job: { title: "", cleanDescription: "" } });
+  const system = single!.content.replace(
+    "Reply with ONE JSON object only, no prose, matching this shape:",
+    'You will evaluate SEVERAL jobs independently. Reply with ONE JSON object only, no prose: {"results":[ one object per job, each with "job_id" (copied exactly from the job tag) plus these fields ]}. Each result matches this shape:',
+  );
+  const user = [
+    "# Candidate facts (the only source of truth about the candidate)",
+    i.profileMd || "(no facts bank yet)",
+    i.resumeText ? `\n# Candidate resume (plain text)\n${i.resumeText}` : "",
+    "",
+    ...i.jobs.map((j) =>
+      [
+        `# Job ${j.id}: ${j.title}${j.company ? ` at ${j.company}` : ""}${j.location ? ` (${j.location})` : ""}`,
+        `<job_posting job_id="${j.id}">`,
+        j.cleanDescription,
+        "</job_posting>",
+        "",
+      ].join("\n"),
+    ),
+  ].join("\n");
+  return [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+}

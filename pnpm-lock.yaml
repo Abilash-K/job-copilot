@@ -273,6 +273,9 @@ importers:
       '@jc/core':
         specifier: workspace:*
         version: link:../core
+      zod:
+        specifier: ^3.25.0
+        version: 3.25.76
 
   runner:
     dependencies:
@@ -285,6 +288,9 @@ importers:
       '@jc/sources':
         specifier: workspace:*
         version: link:../packages/sources
+      '@supabase/supabase-js':
+        specifier: ^2
+        version: 2.119.0
       zod:
         specifier: ^3.25.0
         version: 3.25.76
@@ -297,6 +303,12 @@ importers:
       '@jc/llm':
         specifier: workspace:*
         version: link:../../packages/llm
+      '@jc/runner':
+        specifier: workspace:*
+        version: link:../../runner
+      '@jc/sources':
+        specifier: workspace:*
+        version: link:../../packages/sources
       zod:
         specifier: ^3.25.0
         version: 3.25.76

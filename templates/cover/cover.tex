@@ -1,0 +1,29 @@
+% Cover letter built on the owner's resume.cls so CV and cover letter look unified (owner decision, 2026-11-16).
+% Filled by runner/tailor (Phase 3). Placeholders [[...]] are replaced with LaTeX-escaped values:
+%   [[NAME]] [[ADDRESS_LINE_1]] [[ADDRESS_LINE_2]] [[DATE]] [[RECIPIENT_BLOCK]] [[SALUTATION]] [[BODY]] [[CLOSING]]
+% The header ([[NAME]], address lines) is copied from the master resume so both documents match exactly.
+\documentclass{resume}
+
+\usepackage[left=0.75in,top=0.6in,right=0.75in,bottom=0.6in]{geometry} % Same margins as the master resume
+
+\name{[[NAME]]}
+\address{[[ADDRESS_LINE_1]]}
+\address{[[ADDRESS_LINE_2]]}
+
+\begin{document}
+
+\begin{rSection}{Cover Letter}
+
+[[DATE]]
+
+[[RECIPIENT_BLOCK]]
+
+[[SALUTATION]]
+
+[[BODY]]
+
+[[CLOSING]]
+
+\end{rSection}
+
+\end{document}

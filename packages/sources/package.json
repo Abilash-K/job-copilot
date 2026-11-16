@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@jc/core": "workspace:*"
+    "@jc/core": "workspace:*",
+    "zod": "^3.25.0"
   }
 }

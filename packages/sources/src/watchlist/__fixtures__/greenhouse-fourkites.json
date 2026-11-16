@@ -1,0 +1,184 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/fourkites/jobs/8095407",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "education": "education_optional",
+      "internal_job_id": 3506985,
+      "location": {
+        "name": "Chicago, IL or Remote, USA"
+      },
+      "metadata": [
+        {
+          "id": 2208319,
+          "name": "Requirement Type",
+          "value": "Backfill",
+          "value_type": "single_select"
+        }
+      ],
+      "id": 8095407,
+      "updated_at": "2026-09-21T18:14:49-04:00",
+      "requisition_id": "1383",
+      "title": "Associate Product Manager ",
+      "company_name": "FourKites",
+      "first_published": "2026-07-29T18:22:42-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;p&gt;&lt;em&gt;At FourKites we have the opportunity to tackle complex challenges with real-world impacts. Whether it’s medical supplies from Cardinal Health or groceries for Walmart, the FourKites platform helps customers operate global supply chains that are efficient, agile and sustainable.&lt;br&gt;&lt;br&gt;Industry Context: AI-driven supply chain innovations reduce logistics costs by 15%+, inventory by 35%+, and improve service efficiency by 65%+. Companies prioritize AI-enabled automat",
+      "departments": [
+        {
+          "id": 76291,
+          "name": "Product, North America",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "offices": [
+        {
+          "id": 17393,
+          "name": "Chicago",
+          "location": "Chicago, IL, United States",
+          "child_ids": [],
+          "parent_id": null
+        },
+        {
+          "id": 74916,
+          "name": "Remote, US",
+          "location": "United States",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": false,
+      "ai_opt_out_request_url": "http://app.greenhouse.io/ai_opt_out_request/job_post/8095407/ai_opt_out"
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/fourkites/jobs/8225854",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3559960,
+      "location": {
+        "name": "Chennai or Remote, India"
+      },
+      "metadata": [
+        {
+          "id": 2208319,
+          "name": "Requirement Type",
+          "value": "Backfill",
+          "value_type": "single_select"
+        }
+      ],
+      "id": 8225854,
+      "updated_at": "2026-09-29T03:23:04-04:00",
+      "requisition_id": "1396",
+      "title": "Associate Product Manager / Product Manager — Over-the-Road Visibility",
+      "company_name": "FourKites",
+      "first_published": "2026-09-29T03:23:04-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;p&gt;&lt;em&gt;At FourKites we have the opportunity to tackle complex challenges with real-world impacts. Whether it&#39;s medical supplies from Cardinal Health or groceries for Walmart, the FourKites platform helps customers operate global supply chains that are efficient, agile and sustainable.&lt;/em&gt;&lt;/p&gt;\n&lt;p&gt;&lt;em&gt;Industry Context: AI-driven supply chain innovations reduce logistics costs by 15%+, inventory by 35%+, and improve service efficiency by 65%+. Companies prio",
+      "departments": [
+        {
+          "id": 25241,
+          "name": "Product, India",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "offices": [
+        {
+          "id": 17427,
+          "name": "Chennai",
+          "location": "Chennai, Tamil Nadu, India",
+          "child_ids": [],
+          "parent_id": null
+        },
+        {
+          "id": 90330,
+          "name": "Remote, India",
+          "location": null,
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": false,
+      "ai_opt_out_request_url": "http://app.greenhouse.io/ai_opt_out_request/job_post/8225854/ai_opt_out"
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/fourkites/jobs/8370603",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3615746,
+      "location": {
+        "name": "Chennai"
+      },
+      "metadata": [
+        {
+          "id": 2208319,
+          "name": "Requirement Type",
+          "value": "Backfill",
+          "value_type": "single_select"
+        }
+      ],
+      "id": 8370603,
+      "updated_at": "2026-11-16T01:41:24-05:00",
+      "requisition_id": "1413",
+      "title": "Intern - Community & Documentation ",
+      "company_name": "FourKites",
+      "first_published": "2026-11-16T01:41:24-05:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;p&gt;&lt;em&gt;&lt;span style=&quot;font-weight: 400;&quot;&gt;At FourKites we have the opportunity to tackle complex challenges with real-world impacts. Whether it’s medical supplies from Cardinal Health or groceries for Walmart, the FourKites platform helps customers operate global supply chains that are efficient, agile and sustainable.&lt;/span&gt;&lt;/em&gt;&lt;/p&gt;\n&lt;p&gt;&lt;em&gt;&lt;span style=&quot;font-weight: 400;&quot;&gt;Join a team of curious problem solvers that celebrate",
+      "departments": [
+        {
+          "id": 25241,
+          "name": "Product, India",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "offices": [
+        {
+          "id": 17427,
+          "name": "Chennai",
+          "location": "Chennai, Tamil Nadu, India",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": false,
+      "ai_opt_out_request_url": "http://app.greenhouse.io/ai_opt_out_request/job_post/8370603/ai_opt_out"
+    }
+  ],
+  "meta": {
+    "total": 3
+  }
+}
