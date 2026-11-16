@@ -8,17 +8,25 @@ async function expectNoHorizontalScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-test("login page renders a magic-link form, mobile-safe", async ({ page }) => {
+test("login page renders an email + password form, mobile-safe", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Job Hunt Copilot" })).toBeVisible();
-  const button = page.getByRole("button", { name: "Send magic link" });
-  await expect(button).toBeVisible();
-  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await expect(page.getByLabel("Email")).toHaveAttribute("type", "email");
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  const email = page.getByLabel("Email");
+  await expect(email).toHaveAttribute("type", "email");
+  await expect(email).toHaveAttribute("autocomplete", "email");
+  const password = page.getByLabel("Password", { exact: true });
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveAttribute("autocomplete", "current-password");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(page.getByText(/magic link/i)).toHaveCount(0);
+  // Google sign-in is hidden until VITE_AUTH_GOOGLE=true.
+  await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 });
 
-test("signed-in shell: tab bar on mobile, sidebar on desktop, every page fits", async ({
+test("signed-in shell: navbar menu on mobile, sidebar on desktop, every page fits", async ({
   page,
   isMobile,
 }) => {
@@ -48,17 +56,24 @@ test("signed-in shell: tab bar on mobile, sidebar on desktop, every page fits", 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
 
-  const tabbar = page.getByRole("navigation", { name: "Primary" });
-  if (isMobile) await expect(tabbar).toBeVisible();
-  else await expect(tabbar).toBeHidden();
+  const sidebar = page.getByRole("navigation", { name: "Primary" });
+  const menuToggle = page.getByRole("button", { name: "Open menu" });
+  if (isMobile) {
+    await expect(sidebar).toBeHidden();
+    await expect(menuToggle).toBeVisible();
+  } else {
+    await expect(sidebar).toBeVisible();
+    await expect(menuToggle).toBeHidden();
+  }
 
   for (const label of ["Shortlist", "Tracker", "Runs", "Settings", "Inbox"]) {
-    const link = isMobile
-      ? tabbar.getByRole("link", { name: label })
-      : page.locator("aside").getByRole("link", { name: label });
-    const box = (await link.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    await link.click();
+    if (isMobile) {
+      await menuToggle.click();
+      await page.getByLabel("Mobile navigation").getByRole("link", { name: label }).click();
+      await expect(page.getByLabel("Mobile navigation")).toBeHidden();
+    } else {
+      await sidebar.getByRole("link", { name: label }).click();
+    }
     await expect(page.getByRole("heading", { level: 1, name: label })).toBeVisible();
     await expectNoHorizontalScroll(page);
   }

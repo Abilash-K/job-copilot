@@ -1,8 +1,10 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Spinner } from "@heroui/react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { Login } from "@/pages/Login";
+import { ResetPassword } from "@/pages/ResetPassword";
 import { SetupNotice } from "@/pages/SetupNotice";
 import { Runs } from "@/pages/Placeholders";
 import { Inbox } from "@/pages/Inbox";
@@ -13,14 +15,22 @@ import { Tracker } from "@/pages/Tracker";
 import { Settings } from "@/pages/Settings";
 
 export function App() {
-  const { session, loading } = useAuth();
+  const { session, loading, recovery } = useAuth();
+  const { pathname } = useLocation();
   if (!supabase) return <SetupNotice />;
   if (loading)
-    return <div className="grid min-h-full place-items-center text-sm text-ink-3">Loading…</div>;
-  if (!session) return <Login />;
+    return (
+      <div className="grid min-h-dvh place-items-center">
+        <Spinner label="Loading…" />
+      </div>
+    );
+  // A password-reset link may land on "/" (Supabase falls back to the Site URL).
+  if (recovery && pathname !== "/reset-password") return <Navigate to="/reset-password" replace />;
   return (
-    <BrowserRouter>
-      <Routes>
+    <Routes>
+      {/* Reachable with or without a session: the recovery link signs the user in. */}
+      <Route path="reset-password" element={<ResetPassword />} />
+      {session ? (
         <Route element={<AppShell />}>
           <Route index element={<Inbox />} />
           <Route path="add" element={<AddJob />} />
@@ -31,7 +41,9 @@ export function App() {
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
-      </Routes>
-    </BrowserRouter>
+      ) : (
+        <Route path="*" element={<Login />} />
+      )}
+    </Routes>
   );
 }

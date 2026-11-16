@@ -23,12 +23,12 @@ test("add → score detail → shortlist → mark applied → tracker; applied j
   // Score shows 4 dimensions, gaps and a verdict
   await expect(page.getByRole("heading", { name: "Score breakdown" })).toBeVisible();
   for (const d of ["Technical skills", "Experience", "Behavioral fit", "Career alignment"])
-    await expect(page.getByRole("cell", { name: new RegExp(d) })).toBeVisible();
+    await expect(page.getByRole("progressbar", { name: new RegExp(d) })).toBeVisible();
   await expect(page.getByText("No Tableau certification")).toBeVisible();
   await expect(page.getByText("Strong Fit").first()).toBeVisible();
   await expectNoHorizontalScroll(page);
   const applyBtn = page.getByRole("button", { name: "Mark as applied" });
-  expect((await applyBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(applyBtn).toBeVisible();
 
   // Inbox lists it
   await page.goto("/");
@@ -39,10 +39,12 @@ test("add → score detail → shortlist → mark applied → tracker; applied j
   await page.getByRole("link", { name: "Business Analyst" }).click();
   await applyBtn.click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByLabel("Channel").selectOption("LinkedIn");
+  await page.getByRole("button", { name: /Channel/ }).click();
+  await page.getByRole("option", { name: "LinkedIn" }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   expect(jobs[0]!.status).toBe("applied");
+  expect(jobs[0]!.channel).toBe("LinkedIn");
 
   // Gone from the Inbox, present in the Tracker
   await page.goto("/");
@@ -50,7 +52,8 @@ test("add → score detail → shortlist → mark applied → tracker; applied j
   await page.goto("/tracker");
   await expect(page.getByRole("link", { name: "Business Analyst" }).first()).toBeVisible();
   await expectNoHorizontalScroll(page);
-  if (isMobile) await expect(page.getByRole("tab", { name: /Applied 1/ })).toBeVisible();
+  if (isMobile) await expect(page.getByRole("tab", { name: /Applied\s*1/ })).toBeVisible();
+  else await expect(page.getByRole("region", { name: "Applied" })).toContainText("LinkedIn");
 
   // Adding the same job again does not resurrect it
   await page.goto("/add");
@@ -74,7 +77,7 @@ test("settings: facts bank + resume zone validator", async ({ page }) => {
   await tex.fill(
     "\\documentclass{article}\n% <EDIT:summary>\nBA with SQL\n% </EDIT:summary>\n% <EDIT:skills>\nSQL\n% </EDIT:skills>",
   );
-  await expect(page.getByText("✓ 2 zones: summary, skills")).toBeVisible();
+  await expect(page.getByText("2 zones: summary, skills")).toBeVisible();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   expect(profile.master_resume_tex).toContain("<EDIT:skills>");

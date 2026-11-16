@@ -1,11 +1,32 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Avatar,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  Chip,
+  Divider,
+  Input,
+  Switch,
+  Textarea,
+} from "@heroui/react";
+import {
+  CircleAlert,
+  CircleCheck,
+  FileCode2,
+  LogOut,
+  Moon,
+  Save,
+  Sun,
+  TriangleAlert,
+  UserRound,
+} from "lucide-react";
 import { validateZones } from "@jc/core/browser";
-import { NavBar } from "@/components/NavBar";
-import { Button } from "@/components/Button";
-import { TextArea } from "@/components/TextArea";
-import { TextField } from "@/components/TextField";
+import { PageHeader } from "@/components/PageHeader";
 import { ErrorNote, Loading } from "@/components/States";
+import { useTheme } from "@/components/theme";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { getProfile, saveProfile } from "@/lib/api";
@@ -37,8 +58,36 @@ const FACTS_TEMPLATE = `# Candidate facts (the only source of truth for scoring 
 - Relocation outside Chennai
 `;
 
+function Section({
+  icon,
+  title,
+  description,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card shadow="sm">
+      <CardHeader className="items-start gap-3 px-5 pt-5 pb-0 md:px-6">
+        <span className="grid size-9 shrink-0 place-items-center rounded-medium bg-primary/10 text-primary">
+          {icon}
+        </span>
+        <div>
+          <h2 className="text-medium font-semibold text-foreground">{title}</h2>
+          <p className="text-small text-default-500">{description}</p>
+        </div>
+      </CardHeader>
+      <CardBody className="gap-5 px-5 pt-5 pb-6 md:px-6">{children}</CardBody>
+    </Card>
+  );
+}
+
 export function Settings() {
   const { session } = useAuth();
+  const { theme, setTheme } = useTheme();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["profile"], queryFn: getProfile });
   const [name, setName] = useState("");
@@ -64,91 +113,170 @@ export function Settings() {
       qc.invalidateQueries({ queryKey: ["profile"] });
     },
   });
+  const email = session?.user.email ?? "";
 
   return (
     <>
-      <NavBar title="Settings" />
+      <PageHeader title="Settings" description="Your facts bank, master resume and account." />
       {q.isLoading ? (
-        <Loading />
+        <Loading rows={2} />
       ) : q.error ? (
         <ErrorNote error={q.error} />
       ) : (
-        <form
-          className="mx-4 flex flex-col gap-6 pb-8 md:mx-6 md:max-w-3xl"
-          onSubmit={(e) => {
-            e.preventDefault();
-            m.mutate();
-          }}
-        >
-          <section className="flex flex-col gap-4">
-            <h2 className="text-sm font-bold">Profile</h2>
-            <TextField
-              label="Full name"
-              autoComplete="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <TextArea
-              label="Facts bank (Markdown)"
-              rows={14}
-              className="font-mono"
-              value={facts}
-              onChange={(e) => setFacts(e.target.value)}
-              supportText="Everything the scorer and tailor may claim about you. Anything not here is reported as a gap, never invented."
-            />
-          </section>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <form
+            className="flex min-w-0 flex-col gap-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              m.mutate();
+            }}
+          >
+            <Section
+              icon={<UserRound size={18} />}
+              title="Profile"
+              description="Everything the scorer and tailor may claim about you."
+            >
+              <Input
+                label="Full name"
+                labelPlacement="outside"
+                placeholder="Your name"
+                variant="bordered"
+                autoComplete="name"
+                value={name}
+                onValueChange={setName}
+                className="max-w-md"
+              />
+              <Textarea
+                label="Facts bank (Markdown)"
+                labelPlacement="outside"
+                variant="bordered"
+                minRows={12}
+                maxRows={28}
+                value={facts}
+                onValueChange={setFacts}
+                classNames={{ input: "font-mono text-small leading-6" }}
+                description="Anything not here is reported as a gap, never invented."
+              />
+            </Section>
 
-          <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-bold">Master resume (.tex)</h2>
-            <TextArea
-              label="LaTeX source"
-              rows={14}
-              spellCheck={false}
-              value={tex}
-              onChange={(e) => setTex(e.target.value)}
-              error={zones && !zones.ok ? zones.errors[0] : undefined}
-              supportText="Mark editable zones with % <EDIT:summary> … % </EDIT:summary> (also amazon_bullets, intern_bullets, skills). Everything outside the zones is locked."
-            />
-            {zones && (
-              <div className="rounded-kit bg-surface p-3 text-xs leading-5" aria-live="polite">
-                <p className={zones.ok ? "text-[#298267]" : "text-error-dark"}>
-                  {zones.ok
-                    ? `✓ ${zones.zones.length} zone${zones.zones.length === 1 ? "" : "s"}: ${zones.zones.map((z) => z.name).join(", ") || "none"}`
-                    : `✗ ${zones.errors.length} error(s)`}
-                </p>
-                {[...zones.errors.slice(1), ...zones.warnings].map((w) => (
-                  <p key={w} className="text-ink-3">
-                    • {w}
+            <Section
+              icon={<FileCode2 size={18} />}
+              title="Master resume (.tex)"
+              description="Mark editable zones; everything outside them is locked."
+            >
+              <Textarea
+                label="LaTeX source"
+                labelPlacement="outside"
+                variant="bordered"
+                minRows={12}
+                maxRows={28}
+                spellCheck="false"
+                value={tex}
+                onValueChange={setTex}
+                classNames={{ input: "font-mono text-small leading-6" }}
+                isInvalid={!!zones && !zones.ok}
+                errorMessage={zones && !zones.ok ? zones.errors[0] : undefined}
+                description="Use % <EDIT:summary> … % </EDIT:summary> (also amazon_bullets, intern_bullets, skills)."
+              />
+              {zones && (
+                <div
+                  aria-live="polite"
+                  className={`flex flex-col gap-2 rounded-medium border-small p-3 text-small ${
+                    zones.ok
+                      ? "border-success-200 bg-success-50 dark:bg-success-50/40"
+                      : "border-danger-200 bg-danger-50 dark:bg-danger-50/40"
+                  }`}
+                >
+                  <p
+                    className={`flex flex-wrap items-center gap-2 font-medium ${zones.ok ? "text-success-700" : "text-danger-600"}`}
+                  >
+                    {zones.ok ? <CircleCheck size={16} /> : <CircleAlert size={16} />}
+                    {zones.ok
+                      ? `${zones.zones.length} zone${zones.zones.length === 1 ? "" : "s"}: ${zones.zones.map((z) => z.name).join(", ") || "none"}`
+                      : `${zones.errors.length} error${zones.errors.length === 1 ? "" : "s"}`}
                   </p>
-                ))}
-              </div>
-            )}
-          </section>
+                  {[...zones.errors.slice(1), ...zones.warnings].map((w) => (
+                    <p key={w} className="flex gap-2 text-default-600">
+                      <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warning" />
+                      {w}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </Section>
 
-          <div className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] flex items-center gap-3 bg-white py-2 md:bottom-0">
-            <Button type="submit" disabled={m.isPending || (zones !== null && !zones.ok)}>
-              {m.isPending ? "Saving…" : "Save"}
-            </Button>
-            {saved && (
-              <span role="status" className="text-xs text-[#298267]">
-                Saved
-              </span>
-            )}
-            {m.error && (
-              <span role="alert" className="text-xs text-error-dark">
-                {(m.error as Error).message}
-              </span>
-            )}
+            <Card
+              shadow="md"
+              isBlurred
+              className="sticky bottom-4 z-10 border-small border-divider bg-background/80"
+            >
+              <CardBody className="flex-row items-center gap-3 px-4 py-3">
+                <Button
+                  type="submit"
+                  color="primary"
+                  className="font-medium"
+                  isLoading={m.isPending}
+                  isDisabled={zones !== null && !zones.ok}
+                  startContent={m.isPending ? null : <Save size={16} />}
+                >
+                  {m.isPending ? "Saving…" : "Save"}
+                </Button>
+                {saved && (
+                  <Chip
+                    role="status"
+                    color="success"
+                    variant="flat"
+                    startContent={<CircleCheck size={14} className="ml-1" />}
+                  >
+                    Saved
+                  </Chip>
+                )}
+                {m.error && (
+                  <span role="alert" className="text-small text-danger">
+                    {(m.error as Error).message}
+                  </span>
+                )}
+              </CardBody>
+            </Card>
+          </form>
+
+          <div className="flex flex-col gap-6">
+            <Card shadow="sm">
+              <CardBody className="gap-4 p-5">
+                <div className="flex items-center gap-3">
+                  <Avatar name={email.slice(0, 1).toUpperCase()} color="primary" />
+                  <div className="min-w-0">
+                    <p className="text-tiny text-default-500">Signed in as</p>
+                    <p className="text-small font-medium break-all text-foreground">{email}</p>
+                  </div>
+                </div>
+                <Divider />
+                <Switch
+                  size="sm"
+                  isSelected={theme === "dark"}
+                  onValueChange={(on) => setTheme(on ? "dark" : "light")}
+                  thumbIcon={({ isSelected, className }) =>
+                    isSelected ? (
+                      <Moon size={12} className={className} />
+                    ) : (
+                      <Sun size={12} className={className} />
+                    )
+                  }
+                >
+                  Dark mode
+                </Switch>
+                <Button
+                  variant="flat"
+                  color="danger"
+                  startContent={<LogOut size={16} />}
+                  onPress={() => supabase?.auth.signOut()}
+                >
+                  Sign out
+                </Button>
+              </CardBody>
+            </Card>
           </div>
-
-          <section className="flex flex-col gap-3 rounded-kit border border-line-2 p-4">
-            <p className="text-xs font-bold text-ink-2">Signed in as</p>
-            <p className="break-all text-sm text-ink">{session?.user.email}</p>
-            <Button type="button" variant="secondary" onClick={() => supabase?.auth.signOut()}>
-              Sign out
-            </Button>
-          </section>
-        </form>
+        </div>
       )}
     </>
   );

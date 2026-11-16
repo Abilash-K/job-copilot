@@ -1,13 +1,43 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Alert,
+  Button,
+  Card,
+  CardBody,
+  CardFooter,
+  CardHeader,
+  Chip,
+  Divider,
+  Link,
+  Progress,
+  ScrollShadow,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableColumn,
+  TableHeader,
+  TableRow,
+} from "@heroui/react";
+import {
+  CalendarCheck,
+  CircleAlert,
+  CircleCheck,
+  ExternalLink,
+  Flame,
+  RefreshCw,
+  Send,
+  ShieldAlert,
+  Star,
+} from "lucide-react";
 import { isLocked } from "@jc/core/browser";
-import { NavBar } from "@/components/NavBar";
-import { Button } from "@/components/Button";
-import { ScoreRing } from "@/components/ScoreRing";
-import { Tag } from "@/components/Tag";
+import { PageHeader } from "@/components/PageHeader";
+import { LinkButton } from "@/components/LinkButton";
+import { ScoreCircle, scoreTone, VerdictChip } from "@/components/Score";
 import { MarkAppliedDialog } from "@/components/MarkAppliedDialog";
-import { ErrorNote, Loading } from "@/components/States";
+import { ErrorNote } from "@/components/States";
 import { rescore } from "@/lib/api";
 import { useJob, useSetStatus } from "@/lib/queries";
 import { ago, daysUntil, SOURCE_LABEL } from "@/lib/format";
@@ -18,6 +48,31 @@ const DIMENSIONS = [
   ["behavioral", "Behavioral fit", 15],
   ["career", "Career alignment", 30],
 ] as const;
+
+const gateColor = (v: string) =>
+  v === "PASS" ? "success" : v === "FAIL" ? "danger" : ("warning" as const);
+
+function SectionCard({
+  title,
+  icon,
+  children,
+  className = "",
+}: {
+  title: string;
+  icon?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Card shadow="sm" className={className}>
+      <CardHeader className="gap-2 px-5 pt-5 pb-0">
+        {icon}
+        <h2 className="text-medium font-semibold text-foreground">{title}</h2>
+      </CardHeader>
+      <CardBody className="px-5 pt-4 pb-5">{children}</CardBody>
+    </Card>
+  );
+}
 
 export function JobDetail() {
   const { id = "" } = useParams();
@@ -36,14 +91,17 @@ export function JobDetail() {
   if (q.isLoading)
     return (
       <>
-        <NavBar title="Job" back />
-        <Loading />
+        <PageHeader title="Job" back />
+        <div className="grid gap-4">
+          <Skeleton className="h-40 rounded-large" />
+          <Skeleton className="h-64 rounded-large" />
+        </div>
       </>
     );
   if (q.error || !q.data)
     return (
       <>
-        <NavBar title="Job" back />
+        <PageHeader title="Job" back />
         <ErrorNote error={q.error} />
       </>
     );
@@ -51,216 +109,327 @@ export function JobDetail() {
   const locked = isLocked(job.status);
   const due = daysUntil(job.deadline);
   const scoreNote = loc.state?.score;
+  const manual = job.url.startsWith("https://manual.invalid/");
 
   return (
     <>
-      <NavBar title={job.company ?? "Job"} back />
-      <div className="mx-4 flex flex-col gap-4 pb-24 md:mx-6 md:max-w-3xl md:pb-0">
+      <PageHeader
+        back
+        title={job.title}
+        description={[job.company, job.location ?? job.work_mode, job.employment_type]
+          .filter(Boolean)
+          .join(" · ")}
+      />
+
+      <div className="flex flex-col gap-4">
         {loc.state?.added === "merged" && (
-          <p className="rounded-kit bg-highlight-lightest p-3 text-xs text-ink-2">
-            This job was already in your list — the new link was added as another sighting.
-          </p>
+          <Alert
+            color="primary"
+            variant="faded"
+            description="This job was already in your list — the new link was added as another sighting."
+          />
         )}
         {scoreNote && scoreNote.outcome !== "scored" && scoreNote.outcome !== "cached" && (
-          <p className="rounded-kit bg-[#fff4e4] p-3 text-xs leading-5 text-[#a35a00]">
-            Not scored yet: {scoreNote.reason ?? scoreNote.error ?? scoreNote.outcome}. It's in
-            Inbox → Waiting; use Re-score to try again.
-          </p>
+          <Alert
+            color="warning"
+            variant="faded"
+            title="Not scored yet"
+            description={`${scoreNote.reason ?? scoreNote.error ?? scoreNote.outcome}. It's in Inbox → Waiting; use Re-score to try again.`}
+          />
         )}
-        <header className="flex gap-4">
-          <ScoreRing score={job.overall} size={64} />
-          <div className="min-w-0">
-            <h2 className="text-lg leading-6 font-bold text-ink">{job.title}</h2>
-            <p className="mt-1 text-sm text-ink-3">
-              {[job.company, job.location ?? job.work_mode, job.employment_type]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1">
-              <Tag variant={locked ? "success" : "default"}>{job.status}</Tag>
-              {score && (
-                <Tag variant={score.verdict === "Excluded" ? "danger" : "focus"}>
-                  {score.verdict}
-                </Tag>
-              )}
-              {due !== null && due >= 0 && due <= 7 && (
-                <Tag variant="danger">🔥 closes in {due}d</Tag>
-              )}
-              {job.guard_flag && <Tag variant="warn">⚠ guard flag</Tag>}
-            </div>
-          </div>
-        </header>
-
         {job.guard_flag && (
-          <p className="rounded-kit bg-[#fff4e4] p-3 text-xs leading-5 text-[#a35a00]">
-            <strong>Posting guard:</strong> {job.guard_flag}. Hidden text was removed before
-            scoring; read the original posting carefully.
-          </p>
+          <Alert
+            color="warning"
+            variant="faded"
+            icon={<ShieldAlert size={20} />}
+            title="Posting guard"
+            description={`${job.guard_flag}. Hidden text was removed before scoring; read the original posting carefully.`}
+          />
         )}
         {job.status === "skipped" && job.status_reason && (
-          <p className="rounded-kit bg-[#ffe2e5] p-3 text-xs leading-5 text-error-dark">
-            {job.status_reason}
-          </p>
+          <Alert color="danger" variant="faded" description={job.status_reason} />
         )}
 
-        {score ? (
-          <section aria-labelledby="score-h" className="rounded-2xl bg-surface p-4">
-            <h3 id="score-h" className="mb-3 text-sm font-bold">
-              Score breakdown
-            </h3>
-            <table className="w-full text-sm">
-              <tbody>
-                {DIMENSIONS.map(([k, label, w]) => (
-                  <tr key={k} className="border-b border-line-2/60 last:border-0">
-                    <td className="py-2 text-ink-2">
-                      {label} <span className="text-[10px] text-ink-4">{w}%</span>
-                    </td>
-                    <td className="w-1/3 py-2">
-                      <div className="h-2 rounded-full bg-highlight-lightest">
-                        <div
-                          className="h-2 rounded-full bg-highlight"
-                          style={{ width: `${score[k]}%` }}
-                        />
-                      </div>
-                    </td>
-                    <td className="w-10 py-2 text-right font-semibold">{score[k]}</td>
-                  </tr>
-                ))}
-                <tr>
-                  <td className="py-2 text-ink-2">Gates</td>
-                  <td colSpan={2} className="py-2 text-right text-xs">
-                    Eligibility {score.eligibility_gate} · Language {score.language_gate} · Location{" "}
-                    {score.location_verdict}
-                  </td>
-                </tr>
-                {score.keyword_coverage !== null && (
-                  <tr>
-                    <td className="py-2 text-ink-2">Keyword coverage</td>
-                    <td colSpan={2} className="py-2 text-right font-semibold">
-                      {Math.round(score.keyword_coverage * 100)}%
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            {score.reasons && <p className="mt-3 text-sm leading-5 text-ink-2">{score.reasons}</p>}
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <div>
-                <h4 className="mb-1 text-xs font-bold text-ink-2">Strengths</h4>
-                <ul className="list-disc pl-4 text-sm leading-6 text-ink-2">
-                  {score.strengths.map((s) => (
-                    <li key={s}>{s}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4 className="mb-1 text-xs font-bold text-error-dark">Gaps</h4>
-                <ul className="list-disc pl-4 text-sm leading-6 text-ink-2">
-                  {score.gaps.map((g) => (
-                    <li key={g}>{g}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            {score.keywords && score.keywords.length > 0 && (
-              <div className="mt-4 flex flex-wrap gap-1">
-                {score.keywords.map((k) => (
-                  <Tag key={k} variant="neutral">
-                    {k}
-                  </Tag>
-                ))}
-              </div>
-            )}
-            <p className="mt-3 text-[10px] text-ink-4">
-              Scored {ago(score.created_at)} by {score.model}
-            </p>
-          </section>
-        ) : (
-          <p className="rounded-kit bg-surface p-4 text-sm text-ink-3">Not scored yet.</p>
-        )}
-
-        {application && (
-          <section className="rounded-2xl bg-surface p-4 text-sm text-ink-2">
-            <h3 className="mb-1 text-sm font-bold text-ink">Application</h3>
-            Applied {ago(application.applied_at)} via {application.channel ?? "—"}
-            {application.follow_up_on && <> · follow up on {application.follow_up_on}</>}
-            {application.notes && <p className="mt-2 whitespace-pre-wrap">{application.notes}</p>}
-          </section>
-        )}
-
-        <section>
-          <h3 className="mb-2 text-sm font-bold">Seen on</h3>
-          <ul className="flex flex-col gap-1 text-sm">
-            {sightings.map((s) => (
-              <li key={s.url + s.source} className="flex min-w-0 gap-2">
-                <Tag variant="neutral">{SOURCE_LABEL[s.source] ?? s.source}</Tag>
-                {s.url.startsWith("https://manual.invalid/") ? (
-                  <span className="text-ink-4">pasted text</span>
-                ) : (
-                  <a
-                    className="truncate text-highlight"
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+        {/* Overview + actions */}
+        <Card shadow="sm">
+          <CardBody className="flex-row flex-wrap items-center gap-5 p-5">
+            <ScoreCircle score={job.overall} size="lg" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <p className="text-tiny font-medium tracking-wide text-default-500 uppercase">
+                Overall fit
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {score && <VerdictChip verdict={score.verdict} size="md" />}
+                <Chip
+                  variant="dot"
+                  color={locked ? "success" : "primary"}
+                  className="border-small capitalize"
+                >
+                  {job.status}
+                </Chip>
+                {due !== null && due >= 0 && due <= 7 && (
+                  <Chip
+                    variant="flat"
+                    color="danger"
+                    startContent={<Flame size={14} className="ml-1" />}
                   >
-                    {s.url}
-                  </a>
+                    Closes in {due}d
+                  </Chip>
                 )}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section>
-          <h3 className="mb-2 text-sm font-bold">
-            Job description <span className="font-normal text-ink-4">(cleaned)</span>
-          </h3>
-          <div className="rounded-2xl border border-line-2 p-4 text-sm leading-6 whitespace-pre-wrap break-words text-ink-2">
-            {job.description ?? "—"}
-          </div>
-        </section>
-      </div>
-
-      {/* Sticky, thumb-reachable action bar (spec 9.1) */}
-      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 flex gap-2 border-t border-line-2/60 bg-white/95 px-4 py-2 backdrop-blur md:static md:mx-6 md:mt-6 md:max-w-3xl md:border-0 md:bg-transparent md:px-0">
-        {!locked && (
-          <>
-            <Button className="flex-1 md:flex-none" onClick={() => setApplyOpen(true)}>
-              Mark as applied
-            </Button>
-            {job.status !== "shortlisted" && (
-              <Button
-                variant="secondary"
-                className="flex-1 md:flex-none"
-                onClick={() => set.mutate({ id, status: "shortlisted" })}
-              >
-                Shortlist
-              </Button>
+                {job.guard_flag && (
+                  <Chip
+                    variant="flat"
+                    color="warning"
+                    startContent={<ShieldAlert size={14} className="ml-1" />}
+                  >
+                    Guard flag
+                  </Chip>
+                )}
+              </div>
+              {score && (
+                <p className="text-tiny text-default-400">
+                  Scored {ago(score.created_at)} by {score.model}
+                </p>
+              )}
+            </div>
+          </CardBody>
+          <Divider />
+          <CardFooter className="flex-wrap gap-2 px-5 py-3">
+            {!locked && (
+              <>
+                <Button
+                  color="primary"
+                  className="font-medium"
+                  startContent={<Send size={16} />}
+                  onPress={() => setApplyOpen(true)}
+                >
+                  Mark as applied
+                </Button>
+                {job.status !== "shortlisted" && (
+                  <Button
+                    variant="flat"
+                    color="primary"
+                    startContent={<Star size={16} />}
+                    onPress={() => set.mutate({ id, status: "shortlisted" })}
+                  >
+                    Shortlist
+                  </Button>
+                )}
+              </>
             )}
-          </>
+            <Button
+              variant="flat"
+              isLoading={re.isPending}
+              startContent={re.isPending ? null : <RefreshCw size={16} />}
+              onPress={() => re.mutate()}
+            >
+              {re.isPending ? "Scoring…" : "Re-score"}
+            </Button>
+            {!manual && (
+              <LinkButton
+                href={job.url}
+                external
+                variant="light"
+                className="sm:ml-auto"
+                endContent={<ExternalLink size={16} />}
+              >
+                Open posting
+              </LinkButton>
+            )}
+          </CardFooter>
+        </Card>
+        {re.data && re.data.outcome !== "scored" && (
+          <Alert color="warning" description={re.data.reason ?? re.data.outcome} />
         )}
-        <Button variant="tertiary" disabled={re.isPending} onClick={() => re.mutate()}>
-          {re.isPending ? "Scoring…" : "Re-score"}
-        </Button>
-        {!job.url.startsWith("https://manual.invalid/") && (
-          <a
-            href={job.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-highlight"
-          >
-            Open ↗
-          </a>
-        )}
+        {re.error && <Alert color="danger" description={(re.error as Error).message} />}
+
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="flex min-w-0 flex-col gap-4">
+            {score ? (
+              <>
+                <SectionCard title="Score breakdown">
+                  <div className="flex flex-col gap-4">
+                    {DIMENSIONS.map(([k, label, w]) => (
+                      <Progress
+                        key={k}
+                        size="sm"
+                        radius="full"
+                        value={score[k]}
+                        color={scoreTone(score[k])}
+                        showValueLabel
+                        valueLabel={score[k]}
+                        label={
+                          <span>
+                            {label}
+                            <span className="ml-1.5 text-tiny text-default-400">{w}%</span>
+                          </span>
+                        }
+                        classNames={{
+                          label: "text-small text-default-700",
+                          value: "text-small font-semibold text-foreground",
+                        }}
+                      />
+                    ))}
+                    {score.keyword_coverage !== null && (
+                      <Progress
+                        size="sm"
+                        radius="full"
+                        color="secondary"
+                        value={Math.round(score.keyword_coverage * 100)}
+                        showValueLabel
+                        label="Keyword coverage"
+                        classNames={{
+                          label: "text-small text-default-700",
+                          value: "text-small font-semibold text-foreground",
+                        }}
+                      />
+                    )}
+                  </div>
+                  <Divider className="my-4" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="mr-1 text-small text-default-500">Gates</span>
+                    {(
+                      [
+                        ["Eligibility", score.eligibility_gate],
+                        ["Language", score.language_gate],
+                        ["Location", score.location_verdict],
+                      ] as const
+                    ).map(([name, v]) => (
+                      <Chip key={name} size="sm" variant="flat" color={gateColor(v)}>
+                        {name} {v}
+                      </Chip>
+                    ))}
+                  </div>
+                  {score.reasons && (
+                    <p className="mt-4 text-small leading-6 text-default-700">{score.reasons}</p>
+                  )}
+                </SectionCard>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <SectionCard
+                    title="Strengths"
+                    icon={<CircleCheck size={18} className="text-success" />}
+                  >
+                    <ul className="flex flex-col gap-2 text-small leading-5 text-default-700">
+                      {score.strengths.map((s) => (
+                        <li key={s} className="flex gap-2">
+                          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-success" />
+                          {s}
+                        </li>
+                      ))}
+                    </ul>
+                  </SectionCard>
+                  <SectionCard
+                    title="Gaps"
+                    icon={<CircleAlert size={18} className="text-danger" />}
+                  >
+                    <ul className="flex flex-col gap-2 text-small leading-5 text-default-700">
+                      {score.gaps.map((g) => (
+                        <li key={g} className="flex gap-2">
+                          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-danger" />
+                          {g}
+                        </li>
+                      ))}
+                    </ul>
+                  </SectionCard>
+                </div>
+              </>
+            ) : (
+              <Alert color="default" variant="faded" title="Not scored yet." />
+            )}
+
+            <SectionCard title="Job description">
+              <p className="-mt-2 mb-3 text-tiny text-default-400">Cleaned text used for scoring</p>
+              <ScrollShadow className="max-h-[32rem]">
+                <div className="text-small leading-6 break-words whitespace-pre-wrap text-default-700">
+                  {job.description ?? "—"}
+                </div>
+              </ScrollShadow>
+            </SectionCard>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-4">
+            {application && (
+              <SectionCard
+                title="Application"
+                icon={<CalendarCheck size={18} className="text-success" />}
+              >
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-small">
+                  <dt className="text-default-500">Applied</dt>
+                  <dd className="text-foreground">{ago(application.applied_at)}</dd>
+                  <dt className="text-default-500">Channel</dt>
+                  <dd className="text-foreground">{application.channel ?? "—"}</dd>
+                  {application.follow_up_on && (
+                    <>
+                      <dt className="text-default-500">Follow up</dt>
+                      <dd className="text-foreground">{application.follow_up_on}</dd>
+                    </>
+                  )}
+                </dl>
+                {application.notes && (
+                  <p className="mt-3 rounded-medium bg-default-100 p-3 text-small whitespace-pre-wrap text-default-700">
+                    {application.notes}
+                  </p>
+                )}
+              </SectionCard>
+            )}
+
+            {score?.keywords && score.keywords.length > 0 && (
+              <SectionCard title="Keywords">
+                <div className="flex flex-wrap gap-1.5">
+                  {score.keywords.map((k) => (
+                    <Chip key={k} size="sm" variant="flat">
+                      {k}
+                    </Chip>
+                  ))}
+                </div>
+              </SectionCard>
+            )}
+
+            <SectionCard title="Seen on">
+              <Table
+                aria-label="Sightings"
+                removeWrapper
+                hideHeader
+                classNames={{ td: "px-0 py-2 align-top" }}
+              >
+                <TableHeader>
+                  <TableColumn>Source</TableColumn>
+                  <TableColumn>Link</TableColumn>
+                </TableHeader>
+                <TableBody emptyContent="No sightings recorded.">
+                  {sightings.map((s) => (
+                    <TableRow key={s.url + s.source}>
+                      <TableCell className="w-px pr-3 whitespace-nowrap">
+                        <Chip size="sm" variant="bordered" className="border-small">
+                          {SOURCE_LABEL[s.source] ?? s.source}
+                        </Chip>
+                      </TableCell>
+                      <TableCell className="w-full max-w-0">
+                        {s.url.startsWith("https://manual.invalid/") ? (
+                          <span className="text-small text-default-400">Pasted text</span>
+                        ) : (
+                          <Link
+                            href={s.url}
+                            isExternal
+                            size="sm"
+                            className="block truncate"
+                            title={s.url}
+                          >
+                            {s.url.replace(/^https?:\/\/(www\.)?/, "")}
+                          </Link>
+                        )}
+                        <span className="block text-tiny text-default-400">{ago(s.seen_at)}</span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </SectionCard>
+          </div>
+        </div>
       </div>
-      {re.data && re.data.outcome !== "scored" && (
-        <p className="mx-4 mt-2 text-xs text-[#a35a00] md:mx-6">
-          {re.data.reason ?? re.data.outcome}
-        </p>
-      )}
-      {re.error && (
-        <p className="mx-4 mt-2 text-xs text-error-dark md:mx-6">{(re.error as Error).message}</p>
-      )}
+
       <MarkAppliedDialog jobId={id} open={applyOpen} onClose={() => setApplyOpen(false)} />
     </>
   );

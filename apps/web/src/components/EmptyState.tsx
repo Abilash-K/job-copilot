@@ -1,22 +1,28 @@
 import type { ReactNode } from "react";
-import { Icon, type IconName } from "./Icon";
+import { Card, CardBody } from "@heroui/react";
+import type { LucideIcon } from "lucide-react";
 
 export function EmptyState({
-  icon,
+  icon: Icon,
   title,
   children,
+  action,
 }: {
-  icon: IconName;
+  icon: LucideIcon;
   title: string;
   children?: ReactNode;
+  action?: ReactNode;
 }) {
   return (
-    <div className="mx-4 mt-6 flex flex-col items-center gap-3 rounded-kit bg-surface px-6 py-10 text-center md:mx-6">
-      <span className="grid size-12 place-items-center rounded-2xl bg-highlight-lightest text-highlight">
-        <Icon name={icon} size={24} />
-      </span>
-      <h2 className="text-sm font-bold text-ink">{title}</h2>
-      {children && <p className="max-w-sm text-sm leading-5 text-ink-3">{children}</p>}
-    </div>
+    <Card shadow="none" className="border-2 border-dashed border-default-200 bg-transparent">
+      <CardBody className="items-center gap-3 px-6 py-14 text-center">
+        <span className="grid size-14 place-items-center rounded-large bg-primary/10 text-primary">
+          <Icon size={26} strokeWidth={1.75} />
+        </span>
+        <h2 className="text-medium font-semibold text-foreground">{title}</h2>
+        {children && <p className="max-w-sm text-small text-default-500">{children}</p>}
+        {action && <div className="pt-2">{action}</div>}
+      </CardBody>
+    </Card>
   );
 }

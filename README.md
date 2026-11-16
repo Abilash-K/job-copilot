@@ -6,14 +6,14 @@ Full spec: [`docs/JOB_COPILOT_BUILD_PLAN.md`](docs/JOB_COPILOT_BUILD_PLAN.md). B
 ## Layout
 
 ```
-apps/web/          React 18 + Vite + Tailwind 4 (design tokens from the Figma kit), Supabase magic-link auth, PWA
+apps/web/          React 18 + Vite + Tailwind 4 + HeroUI v2 (HeroUI Figma Kit), Supabase email+password auth, PWA
 packages/core/     jobKey + postingGuard (exact ports), dedupe, prefilter, triage scoring, coverage, pipeline
 packages/sources/  JobSource contract (implementations in Phase 1–2)
 packages/llm/      OpenRouter client: free-model fallback chains, JSON mode, Zod validation + one retry
 runner/            CLI used by GitHub Actions and locally: `pnpm runner ping|models|fetch|rank|tailor`
 supabase/          migrations (schema + RLS + storage), Edge Functions; functions-src/ = shared TS bundled into them
 prompts/           LLM prompts (score.md); `pnpm gen:prompts` embeds them
-design/figma/      local snapshot of Figma tokens/icons/components
+design/heroui/     notes on the HeroUI theme / Figma kit used by the web app
 upstream/          git-ignored clones of the two MIT repos (reference only)
 ```
 
@@ -30,9 +30,10 @@ pnpm dev                      # http://localhost:5173
 **Supabase** (free tier): create a project, then
 
 1. `supabase link --project-ref <ref>` and `supabase db push`, or paste `supabase/migrations/*.sql` into the SQL editor.
-2. Auth → URL configuration: add your local URL and your Pages/Vercel URL as redirect URLs.
-3. After your first login, turn off "Allow new users to sign up" (it's a personal app).
+2. Auth → Providers: keep **Email** enabled (sign-in is email + password). Auth → URL configuration: add your local URL and your Pages/Vercel URL as redirect URLs, plus `<url>/reset-password` for password resets.
+3. Create your account from the app's "Create account" tab (confirm the email if confirmations are on), then turn off "Allow new users to sign up" (it's a personal app; the app then shows "Sign-ups are closed").
 4. Put `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env` (and in the hosting provider's env).
+5. Optional Google sign-in: enable the Google provider in Supabase, then set `VITE_AUTH_GOOGLE=true` to show "Continue with Google".
 
 **Edge Function `jobs`** (manual add + scoring; Phase 1):
 

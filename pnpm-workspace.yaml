@@ -6,3 +6,4 @@ packages:
 
 allowBuilds:
   esbuild: true
+  "@heroui/shared-utils": true
