@@ -2,8 +2,8 @@
 project_id = "job-copilot"
 
 [auth]
-site_url = "http://localhost:5173"
-additional_redirect_urls = ["http://localhost:5173", "http://127.0.0.1:5173"]  # add your exact deployed URL later
+site_url = "https://job-copilot-coral.vercel.app"
+additional_redirect_urls = ["https://job-copilot-coral.vercel.app", "http://localhost:5173", "http://127.0.0.1:5173"]
 # Personal app: after your own first login, set this to false in the dashboard
 # (Authentication → Providers → Email → "Allow new users to sign up").
 enable_signup = true
