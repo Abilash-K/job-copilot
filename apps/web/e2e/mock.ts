@@ -1,0 +1,223 @@
+import type { Page, Route } from "@playwright/test";
+
+/** Minimal in-memory stand-in for Supabase REST + the `jobs` Edge Function, for UI tests only. */
+export interface MockJob {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  url: string;
+  status: string;
+  overall: number | null;
+  verdict: string | null;
+  technical: number;
+  experience: number;
+  behavioral: number;
+  career: number;
+  strengths: string[];
+  gaps: string[];
+  keyword_coverage: number | null;
+  sources: string[];
+  description: string;
+  guard_flag: string | null;
+  applied_at: string | null;
+  channel: string | null;
+  follow_up_on: string | null;
+  skip_kind: string | null;
+  status_reason: string | null;
+}
+
+export async function signIn(page: Page) {
+  await page.addInitScript(() => {
+    const exp = Math.floor(Date.now() / 1000) + 86400;
+    localStorage.setItem(
+      "sb-127-auth-token",
+      JSON.stringify({
+        access_token: "e2e",
+        refresh_token: "e2e",
+        token_type: "bearer",
+        expires_in: 86400,
+        expires_at: exp,
+        user: {
+          id: "00000000-0000-0000-0000-000000000001",
+          email: "e2e@example.com",
+          aud: "authenticated",
+          app_metadata: {},
+          user_metadata: {},
+          created_at: new Date().toISOString(),
+        },
+      }),
+    );
+  });
+}
+
+export async function mockBackend(page: Page) {
+  const jobs: MockJob[] = [];
+  const profile = {
+    user_id: "00000000-0000-0000-0000-000000000001",
+    full_name: "",
+    profile_md: "",
+    master_resume_tex: "",
+    weights: null,
+  };
+  const param = (u: URL, k: string) => u.searchParams.get(k);
+  const byId = (u: URL) =>
+    jobs.find((j) => `eq.${j.id}` === (param(u, "id") ?? param(u, "job_id")));
+  const reply = (route: Route, body: unknown, wantsObject: boolean) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(wantsObject && Array.isArray(body) ? (body[0] ?? null) : body),
+    });
+
+  await page.route("http://127.0.0.1:54321/**", async (route) => {
+    const req = route.request();
+    const u = new URL(req.url());
+    const obj = (req.headers()["accept"] ?? "").includes("vnd.pgrst.object");
+    const path = u.pathname;
+    if (path === "/functions/v1/jobs") {
+      const b = req.postDataJSON();
+      if (b.action === "add") {
+        const same = jobs.find(
+          (j) =>
+            j.company.toLowerCase().startsWith((b.company ?? "").toLowerCase().slice(0, 5)) &&
+            b.company,
+        );
+        if (same) {
+          return route.fulfill({
+            json: {
+              outcome: "merged",
+              jobId: same.id,
+              reason: "fuzzy_key",
+              locked: ["applied", "dismissed"].includes(same.status),
+            },
+          });
+        }
+        const j: MockJob = {
+          id: `00000000-0000-4000-8000-00000000000${jobs.length + 1}`,
+          title: b.title,
+          company: b.company ?? "",
+          location: b.location ?? "Chennai",
+          url: b.url ?? "https://manual.invalid/pasted/x",
+          status: "ranked",
+          overall: 77,
+          verdict: "Strong Fit",
+          technical: 80,
+          experience: 70,
+          behavioral: 60,
+          career: 90,
+          strengths: ["SQL", "User stories"],
+          gaps: ["No Tableau certification"],
+          keyword_coverage: 0.6,
+          sources: ["manual"],
+          description: b.text ?? "",
+          guard_flag: null,
+          applied_at: null,
+          channel: null,
+          follow_up_on: null,
+          skip_kind: null,
+          status_reason: null,
+        };
+        jobs.push(j);
+        return route.fulfill({
+          json: { outcome: "inserted", jobId: j.id, score: { outcome: "scored" } },
+        });
+      }
+      return route.fulfill({ json: { outcome: "cached" } });
+    }
+    if (path === "/rest/v1/job_cards") {
+      if (param(u, "id")) return reply(route, [byId(u)], obj);
+      const st = (param(u, "status") ?? "").replace(/^in\.\(|\)$/g, "").split(",");
+      return reply(
+        route,
+        jobs.filter((j) => st.includes(j.status)),
+        obj,
+      );
+    }
+    if (path === "/rest/v1/jobs") {
+      const j = byId(u);
+      if (req.method() === "PATCH" && j) {
+        Object.assign(j, req.postDataJSON());
+        return route.fulfill({ status: 204, body: "" });
+      }
+      return reply(
+        route,
+        j ? [{ description: j.description, employment_type: "Full-time" }] : [],
+        obj,
+      );
+    }
+    if (path === "/rest/v1/scores") {
+      const j = byId(u);
+      return reply(
+        route,
+        j
+          ? [
+              {
+                ...j,
+                eligibility_gate: "PASS",
+                language_gate: "PASS",
+                location_verdict: "PASS",
+                reasons: "Solid BA fit.",
+                keywords: ["SQL", "Tableau"],
+                model: "fake:free",
+                created_at: new Date().toISOString(),
+              },
+            ]
+          : [],
+        obj,
+      );
+    }
+    if (path === "/rest/v1/job_sources") {
+      const j = byId(u);
+      return reply(
+        route,
+        j ? [{ source: "manual", url: j.url, seen_at: new Date().toISOString() }] : [],
+        obj,
+      );
+    }
+    if (path === "/rest/v1/applications") {
+      const j = byId(u);
+      return reply(
+        route,
+        j?.applied_at
+          ? [
+              {
+                applied_at: j.applied_at,
+                channel: j.channel,
+                notes: null,
+                follow_up_on: j.follow_up_on,
+              },
+            ]
+          : [],
+        obj,
+      );
+    }
+    if (path === "/rest/v1/rpc/mark_applied") {
+      const b = req.postDataJSON();
+      const j = jobs.find((x) => x.id === b.p_job_id)!;
+      Object.assign(j, {
+        status: "applied",
+        applied_at: b.p_applied_at,
+        channel: b.p_channel,
+        follow_up_on: b.p_follow_up_on,
+      });
+      return route.fulfill({ status: 204, body: "" });
+    }
+    if (path === "/rest/v1/profiles") {
+      if (req.method() === "PATCH") {
+        Object.assign(profile, req.postDataJSON());
+        return route.fulfill({ status: 204, body: "" });
+      }
+      return reply(route, [profile], obj);
+    }
+    return route.fulfill({ status: 404, json: { message: `unmocked ${req.method()} ${path}` } });
+  });
+  return { jobs, profile };
+}
+
+export async function expectNoHorizontalScroll(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  if (overflow > 0) throw new Error(`horizontal overflow of ${overflow}px on ${page.url()}`);
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@jc/runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx --env-file-if-exists=../.env src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@jc/core": "workspace:*",
+    "@jc/llm": "workspace:*",
+    "@jc/sources": "workspace:*",
+    "zod": "^3.25.0"
+  }
+}

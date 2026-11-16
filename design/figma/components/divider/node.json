@@ -1,0 +1,135 @@
+{
+ "document": {
+  "id": "126:1618",
+  "name": "Divider",
+  "type": "COMPONENT",
+  "scrollBehavior": "SCROLLS",
+  "children": [
+   {
+    "id": "126:1617",
+    "name": "Divider",
+    "type": "VECTOR",
+    "scrollBehavior": "SCROLLS",
+    "blendMode": "PASS_THROUGH",
+    "fills": [],
+    "strokes": [
+     {
+      "blendMode": "NORMAL",
+      "type": "SOLID",
+      "color": {
+       "r": 0.8305555582046509,
+       "g": 0.8384999632835388,
+       "b": 0.8666666746139526,
+       "a": 1.0
+      }
+     }
+    ],
+    "strokeWeight": 0.5,
+    "strokeAlign": "CENTER",
+    "strokeCap": "ROUND",
+    "styles": {
+     "stroke": "6:463"
+    },
+    "absoluteBoundingBox": {
+     "x": 4883.76318359375,
+     "y": 522.0,
+     "width": 311.0,
+     "height": 0.0
+    },
+    "absoluteRenderBounds": {
+     "x": 4883.51318359375,
+     "y": 521.75,
+     "width": 311.5,
+     "height": 0.5
+    },
+    "constraints": {
+     "vertical": "SCALE",
+     "horizontal": "SCALE"
+    },
+    "effects": [],
+    "interactions": [],
+    "complexStrokeProperties": {
+     "strokeType": "BASIC"
+    }
+   }
+  ],
+  "blendMode": "PASS_THROUGH",
+  "clipsContent": false,
+  "background": [
+   {
+    "blendMode": "NORMAL",
+    "visible": false,
+    "type": "SOLID",
+    "color": {
+     "r": 1.0,
+     "g": 1.0,
+     "b": 1.0,
+     "a": 1.0
+    }
+   }
+  ],
+  "fills": [
+   {
+    "blendMode": "NORMAL",
+    "visible": false,
+    "type": "SOLID",
+    "color": {
+     "r": 1.0,
+     "g": 1.0,
+     "b": 1.0,
+     "a": 1.0
+    }
+   }
+  ],
+  "strokes": [],
+  "strokeWeight": 1.0,
+  "strokeAlign": "INSIDE",
+  "backgroundColor": {
+   "r": 0.0,
+   "g": 0.0,
+   "b": 0.0,
+   "a": 0.0
+  },
+  "absoluteBoundingBox": {
+   "x": 4883.76318359375,
+   "y": 522.0,
+   "width": 311.0,
+   "height": 0.0
+  },
+  "absoluteRenderBounds": {
+   "x": 4883.51318359375,
+   "y": 521.75,
+   "width": 311.5,
+   "height": 0.5
+  },
+  "constraints": {
+   "vertical": "TOP",
+   "horizontal": "LEFT"
+  },
+  "effects": [],
+  "interactions": [],
+  "complexStrokeProperties": {
+   "strokeType": "BASIC"
+  }
+ },
+ "components": {
+  "126:1618": {
+   "key": "0d94804e3eb290543978809cc6914fe32cef8dde",
+   "name": "Divider",
+   "description": "Visually separates elements in the UI.",
+   "remote": false,
+   "documentationLinks": []
+  }
+ },
+ "componentSets": {},
+ "schemaVersion": 0,
+ "styles": {
+  "6:463": {
+   "key": "cb7e1101d3d14a0a742a2800278df980fa8dcf4d",
+   "name": "Neutral/Light/Dark",
+   "styleType": "FILL",
+   "remote": false,
+   "description": "D4D6DD"
+  }
+ }
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+upstream/
+coverage/
+playwright-report/
+test-results/
+*.log
+.DS_Store
+supabase/.temp/
+supabase/.branches/
+runner/out/
+.vercel/

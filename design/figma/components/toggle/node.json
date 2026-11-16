@@ -1,0 +1,440 @@
+{
+ "document": {
+  "id": "137:12168",
+  "name": "Toggle",
+  "type": "COMPONENT_SET",
+  "scrollBehavior": "SCROLLS",
+  "componentPropertyDefinitions": {
+   "State": {
+    "type": "VARIANT",
+    "defaultValue": "Off",
+    "variantOptions": [
+     "Off",
+     "On"
+    ]
+   }
+  },
+  "children": [
+   {
+    "id": "137:12169",
+    "name": "State=Off",
+    "type": "COMPONENT",
+    "scrollBehavior": "SCROLLS",
+    "children": [
+     {
+      "id": "137:12979",
+      "name": "Ellipse 1",
+      "type": "ELLIPSE",
+      "scrollBehavior": "SCROLLS",
+      "blendMode": "PASS_THROUGH",
+      "fills": [
+       {
+        "blendMode": "NORMAL",
+        "type": "SOLID",
+        "color": {
+         "r": 1.0,
+         "g": 1.0,
+         "b": 1.0,
+         "a": 1.0
+        }
+       }
+      ],
+      "strokes": [],
+      "strokeWeight": 1.0,
+      "strokeAlign": "INSIDE",
+      "styles": {
+       "fill": "6:459"
+      },
+      "absoluteBoundingBox": {
+       "x": -3631.07861328125,
+       "y": 582.0,
+       "width": 20.0,
+       "height": 20.0
+      },
+      "absoluteRenderBounds": {
+       "x": -3631.07861328125,
+       "y": 582.0,
+       "width": 20.0,
+       "height": 20.0
+      },
+      "constraints": {
+       "vertical": "SCALE",
+       "horizontal": "SCALE"
+      },
+      "effects": [],
+      "arcData": {
+       "startingAngle": 0.0,
+       "endingAngle": 6.2831854820251465,
+       "innerRadius": 0.0
+      },
+      "interactions": [],
+      "complexStrokeProperties": {
+       "strokeType": "BASIC"
+      }
+     }
+    ],
+    "blendMode": "PASS_THROUGH",
+    "clipsContent": true,
+    "background": [
+     {
+      "blendMode": "NORMAL",
+      "type": "SOLID",
+      "color": {
+       "r": 0.8305555582046509,
+       "g": 0.8384999632835388,
+       "b": 0.8666666746139526,
+       "a": 1.0
+      }
+     }
+    ],
+    "fills": [
+     {
+      "blendMode": "NORMAL",
+      "type": "SOLID",
+      "color": {
+       "r": 0.8305555582046509,
+       "g": 0.8384999632835388,
+       "b": 0.8666666746139526,
+       "a": 1.0
+      }
+     }
+    ],
+    "strokes": [],
+    "cornerRadius": 200.0,
+    "cornerSmoothing": 0.0,
+    "strokeWeight": 1.0,
+    "strokeAlign": "INSIDE",
+    "backgroundColor": {
+     "r": 0.8305555582046509,
+     "g": 0.8384999632835388,
+     "b": 0.8666666746139526,
+     "a": 1.0
+    },
+    "styles": {
+     "fills": "6:463",
+     "fill": "6:463"
+    },
+    "absoluteBoundingBox": {
+     "x": -3635.07861328125,
+     "y": 578.0,
+     "width": 45.0,
+     "height": 28.0
+    },
+    "absoluteRenderBounds": {
+     "x": -3635.07861328125,
+     "y": 578.0,
+     "width": 45.0,
+     "height": 28.0
+    },
+    "constraints": {
+     "vertical": "TOP",
+     "horizontal": "LEFT"
+    },
+    "layoutAlign": "INHERIT",
+    "layoutGrow": 0.0,
+    "layoutSizingHorizontal": "FIXED",
+    "layoutSizingVertical": "FIXED",
+    "effects": [],
+    "transitionNodeID": "137:12173",
+    "transitionDuration": 200.0,
+    "transitionEasing": "EASE_OUT",
+    "interactions": [
+     {
+      "trigger": {
+       "type": "ON_CLICK"
+      },
+      "actions": [
+       {
+        "type": "NODE",
+        "destinationId": "137:12173",
+        "navigation": "CHANGE_TO",
+        "transition": {
+         "type": "SMART_ANIMATE",
+         "easing": {
+          "type": "EASE_OUT"
+         },
+         "duration": 0.20000000298023224
+        },
+        "preserveScrollPosition": false
+       }
+      ]
+     }
+    ],
+    "complexStrokeProperties": {
+     "strokeType": "BASIC"
+    }
+   },
+   {
+    "id": "137:12173",
+    "name": "State=On",
+    "type": "COMPONENT",
+    "scrollBehavior": "SCROLLS",
+    "children": [
+     {
+      "id": "137:12174",
+      "name": "Ellipse 1",
+      "type": "ELLIPSE",
+      "scrollBehavior": "SCROLLS",
+      "blendMode": "PASS_THROUGH",
+      "fills": [
+       {
+        "blendMode": "NORMAL",
+        "type": "SOLID",
+        "color": {
+         "r": 1.0,
+         "g": 1.0,
+         "b": 1.0,
+         "a": 1.0
+        }
+       }
+      ],
+      "strokes": [],
+      "strokeWeight": 1.0,
+      "strokeAlign": "INSIDE",
+      "styles": {
+       "fill": "6:459"
+      },
+      "absoluteBoundingBox": {
+       "x": -3614.07861328125,
+       "y": 634.0,
+       "width": 20.0,
+       "height": 20.0
+      },
+      "absoluteRenderBounds": {
+       "x": -3614.07861328125,
+       "y": 634.0,
+       "width": 20.0,
+       "height": 20.0
+      },
+      "constraints": {
+       "vertical": "SCALE",
+       "horizontal": "SCALE"
+      },
+      "effects": [],
+      "arcData": {
+       "startingAngle": 0.0,
+       "endingAngle": 6.2831854820251465,
+       "innerRadius": 0.0
+      },
+      "interactions": [],
+      "complexStrokeProperties": {
+       "strokeType": "BASIC"
+      }
+     }
+    ],
+    "blendMode": "PASS_THROUGH",
+    "clipsContent": true,
+    "background": [
+     {
+      "blendMode": "NORMAL",
+      "type": "SOLID",
+      "color": {
+       "r": 0.0,
+       "g": 0.43529412150382996,
+       "b": 0.9921568632125854,
+       "a": 1.0
+      }
+     }
+    ],
+    "fills": [
+     {
+      "blendMode": "NORMAL",
+      "type": "SOLID",
+      "color": {
+       "r": 0.0,
+       "g": 0.43529412150382996,
+       "b": 0.9921568632125854,
+       "a": 1.0
+      }
+     }
+    ],
+    "strokes": [],
+    "cornerRadius": 200.0,
+    "cornerSmoothing": 0.0,
+    "strokeWeight": 1.0,
+    "strokeAlign": "INSIDE",
+    "backgroundColor": {
+     "r": 0.0,
+     "g": 0.43529412150382996,
+     "b": 0.9921568632125854,
+     "a": 1.0
+    },
+    "styles": {
+     "fills": "6:453",
+     "fill": "6:453"
+    },
+    "absoluteBoundingBox": {
+     "x": -3635.07861328125,
+     "y": 630.0,
+     "width": 45.0,
+     "height": 28.0
+    },
+    "absoluteRenderBounds": {
+     "x": -3635.07861328125,
+     "y": 630.0,
+     "width": 45.0,
+     "height": 28.0
+    },
+    "constraints": {
+     "vertical": "TOP",
+     "horizontal": "LEFT"
+    },
+    "layoutAlign": "INHERIT",
+    "layoutGrow": 0.0,
+    "layoutSizingHorizontal": "FIXED",
+    "layoutSizingVertical": "FIXED",
+    "effects": [],
+    "transitionNodeID": "137:12169",
+    "transitionDuration": 200.0,
+    "transitionEasing": "EASE_OUT",
+    "interactions": [
+     {
+      "trigger": {
+       "type": "ON_CLICK"
+      },
+      "actions": [
+       {
+        "type": "NODE",
+        "destinationId": "137:12169",
+        "navigation": "CHANGE_TO",
+        "transition": {
+         "type": "SMART_ANIMATE",
+         "easing": {
+          "type": "EASE_OUT"
+         },
+         "duration": 0.20000000298023224
+        },
+        "preserveScrollPosition": false
+       }
+      ]
+     }
+    ],
+    "complexStrokeProperties": {
+     "strokeType": "BASIC"
+    }
+   }
+  ],
+  "blendMode": "PASS_THROUGH",
+  "clipsContent": false,
+  "background": [],
+  "fills": [],
+  "strokes": [
+   {
+    "blendMode": "NORMAL",
+    "type": "SOLID",
+    "color": {
+     "r": 0.772549033164978,
+     "g": 0.7764706015586853,
+     "b": 0.800000011920929,
+     "a": 1.0
+    }
+   }
+  ],
+  "cornerRadius": 12.0,
+  "cornerSmoothing": 0.0,
+  "strokeWeight": 1.0,
+  "strokeAlign": "INSIDE",
+  "backgroundColor": {
+   "r": 0.0,
+   "g": 0.0,
+   "b": 0.0,
+   "a": 0.0
+  },
+  "styles": {
+   "strokes": "6:450",
+   "stroke": "6:450"
+  },
+  "layoutMode": "VERTICAL",
+  "primaryAxisSizingMode": "FIXED",
+  "paddingLeft": 24.0,
+  "paddingRight": 24.0,
+  "paddingTop": 24.0,
+  "paddingBottom": 24.0,
+  "itemSpacing": 24.0,
+  "layoutWrap": "NO_WRAP",
+  "strokeDashes": [
+   10.0,
+   5.0
+  ],
+  "absoluteBoundingBox": {
+   "x": -3659.07861328125,
+   "y": 554.0,
+   "width": 93.0,
+   "height": 127.0
+  },
+  "absoluteRenderBounds": {
+   "x": -3659.07861328125,
+   "y": 554.0,
+   "width": 93.0,
+   "height": 127.0
+  },
+  "constraints": {
+   "vertical": "TOP",
+   "horizontal": "LEFT"
+  },
+  "layoutSizingHorizontal": "HUG",
+  "layoutSizingVertical": "FIXED",
+  "effects": [],
+  "interactions": [],
+  "complexStrokeProperties": {
+   "strokeType": "BASIC"
+  }
+ },
+ "components": {
+  "137:12169": {
+   "key": "f9c8c5024f2ba67bb7b69f0e815a250ccf2a4c4d",
+   "name": "State=Off",
+   "description": "",
+   "remote": false,
+   "componentSetId": "137:12168",
+   "documentationLinks": []
+  },
+  "137:12173": {
+   "key": "e0f039342b831c0c6656ca6ba3411dc81c7255b8",
+   "name": "State=On",
+   "description": "",
+   "remote": false,
+   "componentSetId": "137:12168",
+   "documentationLinks": []
+  }
+ },
+ "componentSets": {
+  "137:12168": {
+   "key": "a68659b7e43038e290434d4184c81ef8e2e8645e",
+   "name": "Toggle",
+   "description": "Allows user to turn something on or off",
+   "documentationLinks": []
+  }
+ },
+ "schemaVersion": 0,
+ "styles": {
+  "6:459": {
+   "key": "3a3e18072a658f3246256be3fb6f1a5404ceb26e",
+   "name": "Neutral/Light/Lightest",
+   "styleType": "FILL",
+   "remote": false,
+   "description": "FFFFFF"
+  },
+  "6:463": {
+   "key": "cb7e1101d3d14a0a742a2800278df980fa8dcf4d",
+   "name": "Neutral/Light/Dark",
+   "styleType": "FILL",
+   "remote": false,
+   "description": "D4D6DD"
+  },
+  "6:453": {
+   "key": "35d0189438dca9acf78888d9c4ec63ce08adf1e8",
+   "name": "Highlight/Darkest",
+   "styleType": "FILL",
+   "remote": false,
+   "description": "006FFD"
+  },
+  "6:450": {
+   "key": "982e9796a8a098a2328f955834697d2ca2e28671",
+   "name": "Neutral/Light/Darkest",
+   "styleType": "FILL",
+   "remote": false,
+   "description": "C5C6CC"
+  }
+ }
+}

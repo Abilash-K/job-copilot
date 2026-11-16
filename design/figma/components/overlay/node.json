@@ -1,0 +1,90 @@
+{
+ "document": {
+  "id": "213:3521",
+  "name": "Overlay",
+  "type": "COMPONENT",
+  "scrollBehavior": "SCROLLS",
+  "children": [],
+  "blendMode": "PASS_THROUGH",
+  "opacity": 0.8500000238418579,
+  "clipsContent": true,
+  "background": [
+   {
+    "blendMode": "NORMAL",
+    "type": "SOLID",
+    "color": {
+     "r": 0.12156862765550613,
+     "g": 0.125490203499794,
+     "b": 0.1411764770746231,
+     "a": 1.0
+    }
+   }
+  ],
+  "fills": [
+   {
+    "blendMode": "NORMAL",
+    "type": "SOLID",
+    "color": {
+     "r": 0.12156862765550613,
+     "g": 0.125490203499794,
+     "b": 0.1411764770746231,
+     "a": 1.0
+    }
+   }
+  ],
+  "strokes": [],
+  "strokeWeight": 1.0,
+  "strokeAlign": "INSIDE",
+  "backgroundColor": {
+   "r": 0.12156862765550613,
+   "g": 0.125490203499794,
+   "b": 0.1411764770746231,
+   "a": 1.0
+  },
+  "styles": {
+   "fills": "6:452",
+   "fill": "6:452"
+  },
+  "absoluteBoundingBox": {
+   "x": 12285.8681640625,
+   "y": 538.0,
+   "width": 255.0,
+   "height": 478.0
+  },
+  "absoluteRenderBounds": {
+   "x": 12285.8681640625,
+   "y": 538.0,
+   "width": 255.0,
+   "height": 478.0
+  },
+  "constraints": {
+   "vertical": "TOP",
+   "horizontal": "LEFT"
+  },
+  "effects": [],
+  "interactions": [],
+  "complexStrokeProperties": {
+   "strokeType": "BASIC"
+  }
+ },
+ "components": {
+  "213:3521": {
+   "key": "0a89296fdad3d5fbb2e6e7e0de0aea5b119bc89e",
+   "name": "Overlay",
+   "description": "Serves as a support when overlaying elements on the screen",
+   "remote": false,
+   "documentationLinks": []
+  }
+ },
+ "componentSets": {},
+ "schemaVersion": 0,
+ "styles": {
+  "6:452": {
+   "key": "40081c601a50ce76566e2dcb21166b15face749a",
+   "name": "Neutral/Dark/Darkest",
+   "styleType": "FILL",
+   "remote": false,
+   "description": "1E1E1E"
+  }
+ }
+}

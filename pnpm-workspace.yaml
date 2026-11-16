@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+  - runner
+  - supabase/functions-src
+
+allowBuilds:
+  esbuild: true

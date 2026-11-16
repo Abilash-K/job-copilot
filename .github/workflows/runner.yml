@@ -1,0 +1,38 @@
+# Runner workflow (spec sections 3 and 10). Phase 0: manual `ping` only.
+# Phase 2 adds fetch/rank (dispatched by Supabase pg_cron → dispatch-run); Phase 3 adds tailor (TeX Live).
+name: Runner
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "ping | fetch | rank | tailor"
+        default: ping
+        required: true
+      user_id:
+        description: "Supabase user id"
+        required: false
+
+concurrency:
+  group: runner-${{ inputs.user_id }}-${{ inputs.kind }}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm runner ${{ inputs.kind }}
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          MODEL_TRIAGE: ${{ vars.MODEL_TRIAGE }}
+          MODEL_TAILOR: ${{ vars.MODEL_TAILOR }}
+          MODEL_REVIEW: ${{ vars.MODEL_REVIEW }}
+          OPENROUTER_APP_URL: ${{ vars.OPENROUTER_APP_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

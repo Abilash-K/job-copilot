@@ -1,0 +1,112 @@
+{
+ "document": {
+  "id": "126:2471",
+  "name": "iOS / Home Indicator",
+  "type": "COMPONENT",
+  "scrollBehavior": "SCROLLS",
+  "children": [
+   {
+    "id": "126:2469",
+    "name": "Home Indicator",
+    "type": "RECTANGLE",
+    "scrollBehavior": "SCROLLS",
+    "blendMode": "PASS_THROUGH",
+    "fills": [
+     {
+      "blendMode": "NORMAL",
+      "type": "SOLID",
+      "color": {
+       "r": 0.12156862765550613,
+       "g": 0.125490203499794,
+       "b": 0.1411764770746231,
+       "a": 1.0
+      }
+     }
+    ],
+    "strokes": [],
+    "strokeWeight": 0.0,
+    "strokeAlign": "CENTER",
+    "styles": {
+     "fill": "6:452"
+    },
+    "cornerRadius": 100.0,
+    "cornerSmoothing": 0.0,
+    "absoluteBoundingBox": {
+     "x": 12811.0,
+     "y": 633.0,
+     "width": 134.0,
+     "height": 5.0
+    },
+    "absoluteRenderBounds": {
+     "x": 12811.0,
+     "y": 633.0,
+     "width": 134.0,
+     "height": 5.0
+    },
+    "constraints": {
+     "vertical": "BOTTOM",
+     "horizontal": "CENTER"
+    },
+    "effects": [],
+    "interactions": [],
+    "complexStrokeProperties": {
+     "strokeType": "BASIC"
+    }
+   }
+  ],
+  "blendMode": "PASS_THROUGH",
+  "clipsContent": false,
+  "background": [],
+  "fills": [],
+  "strokes": [],
+  "strokeWeight": 1.0,
+  "strokeAlign": "INSIDE",
+  "backgroundColor": {
+   "r": 0.0,
+   "g": 0.0,
+   "b": 0.0,
+   "a": 0.0
+  },
+  "absoluteBoundingBox": {
+   "x": 12690.0,
+   "y": 612.0,
+   "width": 375.0,
+   "height": 34.0
+  },
+  "absoluteRenderBounds": {
+   "x": 12690.0,
+   "y": 612.0,
+   "width": 375.0,
+   "height": 34.0
+  },
+  "constraints": {
+   "vertical": "TOP",
+   "horizontal": "LEFT_RIGHT"
+  },
+  "effects": [],
+  "interactions": [],
+  "complexStrokeProperties": {
+   "strokeType": "BASIC"
+  }
+ },
+ "components": {
+  "126:2471": {
+   "key": "a2af796c073d5e11c4381775520bc51c7c137f67",
+   "name": "iOS / Home Indicator",
+   "description": "",
+   "remote": false,
+   "documentationLinks": []
+  }
+ },
+ "componentSets": {},
+ "schemaVersion": 0,
+ "styles": {
+  "6:452": {
+   "key": "40081c601a50ce76566e2dcb21166b15face749a",
+   "name": "Neutral/Dark/Darkest",
+   "styleType": "FILL",
+   "remote": false,
+   "description": "1E1E1E"
+  }
+ }
+}
