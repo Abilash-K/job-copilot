@@ -7,6 +7,17 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   envDir: "../..",
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // Pre-bundle HeroUI up front (incl. its lazily imported animation features) so the dev server
+  // never re-optimizes and force-reloads the page mid-session (it made e2e runs flaky).
+  optimizeDeps: {
+    include: [
+      "@heroui/react",
+      "@heroui/react > @heroui/dom-animation",
+      "@internationalized/date",
+      "framer-motion",
+      "lucide-react",
+    ],
+  },
   build: {
     rollupOptions: {
       output: {

@@ -38,11 +38,14 @@ test("add → score detail → shortlist → mark applied → tracker; applied j
   // Mark as applied from the detail page
   await page.getByRole("link", { name: "Business Analyst" }).click();
   await applyBtn.click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: /Channel/ }).click();
+  const dialog = page.getByRole("dialog", { name: /Mark as applied/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: /Channel/ }).click();
   await page.getByRole("option", { name: "LinkedIn" }).click();
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(dialog.getByRole("button", { name: /Channel/ })).toContainText("LinkedIn");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 }); // waits out the close animation
   expect(jobs[0]!.status).toBe("applied");
   expect(jobs[0]!.channel).toBe("LinkedIn");
 
