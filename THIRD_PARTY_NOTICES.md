@@ -19,4 +19,6 @@ Still to port in later phases: `job_key.py`, `scrape_state.py`, `rank_state.py`,
 `posting_guard.py`, `verify_pdf.py`, `verify_layout.py`, the job-evaluation rubric and `rank.md`/`apply.md`
 flows, `cover_letters/cover.cls` + OpenFonts, and the `linkedin-search` / `freehire-search` portal CLIs.
 
-UI visual design is based on the Figma community file "Mobile Apps – Prototyping Kit" (tokens and icons in `design/figma/`).
+The web UI is built with [HeroUI](https://github.com/heroui-inc/heroui) (`@heroui/react`, MIT, Copyright (c) 2020 Next UI Inc.) and follows the Figma community file
+"HeroUI Figma Kit" (https://www.figma.com/design/cPeYR9GcQezL5aEPmVPQv6/HeroUI-Figma-Kit--Community-); see `design/heroui/`.
+Icons: [Lucide](https://lucide.dev) (`lucide-react`, ISC).
