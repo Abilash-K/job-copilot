@@ -13,3 +13,5 @@ supabase/.temp/
 supabase/.branches/
 runner/out/
 .vercel/
+.vercel
+.env*
