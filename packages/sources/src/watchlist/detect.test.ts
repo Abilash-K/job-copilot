@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detectAts, findAtsReferences } from "./detect.js";
+import type { FetchLike } from "../index.js";
 import { fakeFetch, fixture, noSleep } from "./test-helpers.js";
 
 describe("findAtsReferences: URL patterns", () => {
@@ -131,5 +132,16 @@ describe("detectAts", () => {
       await detectAts("https://example.com/careers", { fetch: down.fetch, sleep: noSleep }),
     ).toBeNull();
     expect(await detectAts("", { fetch: down.fetch })).toBeNull();
+  });
+
+  it("a board whose feed only times out is returned as unconfirmed (slow Lever API), a 404 is not", async () => {
+    const timeout: FetchLike = async () => {
+      throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    };
+    expect(
+      await detectAts("https://jobs.lever.co/valgenesis", { fetch: timeout, sleep: noSleep }),
+    ).toEqual({ ats: "lever", boardSlug: "valgenesis", unconfirmed: true });
+    const { fetch } = fakeFetch([{ match: "api.lever.co", status: 404, body: "{}" }]);
+    expect(await detectAts("https://jobs.lever.co/nope", { fetch, sleep: noSleep })).toBeNull();
   });
 });

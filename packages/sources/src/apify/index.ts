@@ -199,6 +199,34 @@ export function mapApifyItem(site: ApifySite, item: Item): RawJob {
   };
 }
 
+/**
+ * Map a dataset, dropping the odd malformed item. When most of the output no longer maps (the actor
+ * changed its output shape or broke), fail loudly with `schema_mismatch` and a sample, so the Sources
+ * page can say "swap actor" (spec Phase 4).
+ */
+export function mapValidated(site: ApifySite, actorId: string, items: Item[]): RawJob[] {
+  const out: RawJob[] = [];
+  let firstError: string | undefined;
+  for (const it of items) {
+    try {
+      out.push(mapApifyItem(site, it));
+    } catch (e) {
+      firstError ??= (e as Error).message;
+    }
+  }
+  const bad = items.length - out.length;
+  if (items.length > 0 && bad * 2 > items.length) {
+    throw new SourceError(
+      "schema_mismatch",
+      `Actor ${actorId} output stopped validating (${bad} of ${items.length} items unusable). ${firstError ?? ""}`.slice(
+        0,
+        900,
+      ),
+    );
+  }
+  return out;
+}
+
 const TERMINAL = new Set(["SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"]);
 
 export function createApifySource(o: ApifyOptions): JobSource {
@@ -270,7 +298,7 @@ export function createApifySource(o: ApifyOptions): JobSource {
       });
       if (run.status !== "SUCCEEDED")
         throw new SourceError("bad_response", `Apify run ${run.id} ended ${run.status}`);
-      return items.map((it) => mapApifyItem(o.site, it));
+      return mapValidated(o.site, o.config.actorId, items);
     },
     async health() {
       if (!o.token) return { ok: false, status: "bad_credentials", note: "APIFY_TOKEN not set" };
@@ -287,10 +315,24 @@ export function createApifySource(o: ApifyOptions): JobSource {
 }
 
 /** Starting points for Settings; actor choice is confirmed by the Phase 2 comparison report. */
-export const APIFY_DEFAULTS: Record<
-  Exclude<ApifySite, "linkedin">,
-  Omit<ApifyActorConfig, "enabled">
-> = {
+export const APIFY_DEFAULTS: Record<ApifySite, Omit<ApifyActorConfig, "enabled">> = {
+  /**
+   * Backup for the LinkedIn guest connector, used only when it is blocked_in_cloud (Phase 4 report,
+   * docs/apify-actor-report.md §6). f_TPR=r259200 = posted in the last 3 days.
+   */
+  linkedin: {
+    actorId: "valig/linkedin-jobs-scraper",
+    input: {
+      keywords: "{{query}}",
+      location: "{{location}}",
+      urlParam: [{ key: "f_TPR", value: "r259200" }],
+      limit: "{{maxItems}}",
+    },
+    maxItems: 25,
+    pricePer1000: 0.4,
+    startFeeUsd: 0.001,
+    detailMode: false,
+  },
   naukri: {
     actorId: "",
     input: {

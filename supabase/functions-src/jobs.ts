@@ -2,13 +2,16 @@
  * Edge Function "jobs" (bundled to supabase/functions/jobs/handler.js by `pnpm build:functions`).
  *   POST {action:"add", url?, text?, title?, company?, location?}  → guard → dedupe → insert/merge → triage score
  *   POST {action:"score", jobId, force?}                           → (re-)score one job
+ *   POST {action:"detect_ats", urls:[…≤10]}                        → ATS + board slug per careers URL
+ *        (Phase 4 watchlist growth; the browser can't fetch careers pages cross-origin)
  * Runs as the calling user (their JWT), so RLS applies to every read and write.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { addJob, postingGuard, scoreJob, SupabaseRepo } from "@jc/core";
 import { configFromEnv, OpenRouterClient } from "@jc/llm";
-import { fetchPosting } from "./fetchPosting.js";
+import { detectMany } from "@jc/sources";
+import { checkUrl, fetchPosting } from "./fetchPosting.js";
 
 const AddSchema = z.object({
   action: z.literal("add"),
@@ -28,7 +31,17 @@ const ScoreSchema = z.object({
   jobId: z.string().uuid(),
   force: z.boolean().optional(),
 });
-const Body = z.discriminatedUnion("action", [AddSchema, ScoreSchema]);
+const DetectSchema = z.object({
+  action: z.literal("detect_ats"),
+  /** "URL" or "Company, URL" lines, already split by the client. Small batches: Edge wall-clock. */
+  lines: z
+    .array(
+      z.object({ url: z.string().trim().min(4).max(500), company: z.string().max(200).optional() }),
+    )
+    .min(1)
+    .max(10),
+});
+const Body = z.discriminatedUnion("action", [AddSchema, ScoreSchema, DetectSchema]);
 
 type Env = Record<string, string | undefined>;
 const json = (body: unknown, status = 200) => ({ status, body });
@@ -45,6 +58,21 @@ export async function handle(
   const body = parsed.data;
   const repo = new SupabaseRepo(db);
   const llm = () => new OpenRouterClient({ ...configFromEnv(env), fetchImpl });
+
+  if (body.action === "detect_ats") {
+    const safeFetch: typeof fetch = (input, init) => {
+      checkUrl(String(input instanceof Request ? input.url : input));
+      return fetchImpl(input, init);
+    };
+    const results = await detectMany(
+      body.lines.map((l) => ({
+        ...l,
+        url: /^https?:\/\//i.test(l.url) ? l.url : `https://${l.url}`,
+      })),
+      { fetch: safeFetch, pauseMs: 1000 },
+    );
+    return json({ results });
+  }
 
   if (body.action === "score") {
     const r = await scoreJob(repo, llm(), body.jobId, { force: body.force });

@@ -110,7 +110,12 @@ const countLabel = (to: string, label: string, n?: number) =>
     ? label
     : to === "/tracker"
       ? `${label}, ${n} follow-up${n > 1 ? "s" : ""} due`
-      : `${label}, ${n}`;
+      : to === "/runs"
+        ? `${label}, ${n} ${n > 1 ? "sources need" : "source needs"} attention`
+        : `${label}, ${n}`;
+
+const badgeColor = (to: string) =>
+  to === "/tracker" ? "warning" : to === "/runs" ? "danger" : "primary";
 
 /** Nav icon with its count badge (Tracker shows follow-ups due, in warning colour). */
 function NavIcon({
@@ -129,7 +134,7 @@ function NavIcon({
       content={n && n > 99 ? "99+" : n}
       isInvisible={!n}
       size="sm"
-      color={to === "/tracker" ? "warning" : "primary"}
+      color={badgeColor(to)}
       shape="circle"
       aria-hidden
     >
@@ -291,7 +296,7 @@ function DesktopSidebar({
                   aria-hidden
                   size="sm"
                   variant={on ? "solid" : "flat"}
-                  color={to === "/tracker" ? "warning" : "primary"}
+                  color={badgeColor(to)}
                   classNames={{ base: "h-5 min-w-5 px-1", content: "px-1 text-tiny font-semibold" }}
                 >
                   {n > 99 ? "99+" : n}

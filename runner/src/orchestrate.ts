@@ -10,11 +10,13 @@ import {
   parseSettings,
   rankJobs,
   SupabaseRepo,
+  type Repo,
   type AppSettings,
   type LlmLike,
 } from "@jc/core";
 import {
   createAdzunaSource,
+  ApifyActorConfigSchema,
   createApifySource,
   createFreehireSource,
   createLinkedInSource,
@@ -30,6 +32,13 @@ import {
 export const FREE_SOURCES: SourceId[] = ["linkedin", "adzuna", "freehire"];
 export const APIFY_SOURCES: SourceId[] = ["apify-naukri", "apify-indeed", "apify-wellfound"];
 export const ALL_SOURCES: SourceId[] = ["watchlist", ...FREE_SOURCES, ...APIFY_SOURCES];
+/**
+ * Automatic backups (Phase 4): when a source ends a cloud run `blocked_in_cloud`, its backup runs in the
+ * same run (budget-guarded like every Apify call). Backups are never requested directly.
+ */
+export const FALLBACKS: Partial<Record<SourceId, SourceId>> = { linkedin: "apify-linkedin" };
+/** Runs in a row with 0 results or a total failure before a source is flagged red (spec Phase 4). */
+export const RED_AFTER = 2;
 
 export interface RunEnv {
   ADZUNA_APP_ID?: string;
@@ -46,6 +55,10 @@ export interface SourceStats {
   closed: number;
   errors: string[];
   skipped?: string;
+  /** Set on a backup source: which source it stood in for. */
+  fallbackFor?: SourceId;
+  /** Health status written for this source at the end of the run. */
+  status?: string;
 }
 
 export interface RunResult {
@@ -89,6 +102,12 @@ export function supabaseLedger(db: SupabaseClient, userId: string, runId: string
   };
 }
 
+export interface BuiltSources {
+  sources: Partial<Record<SourceId, JobSource>>;
+  /** Sources whose setup failed (bad settings, DB error): reported per source, never fatal to the run. */
+  errors: Partial<Record<SourceId, string>>;
+}
+
 export async function buildSources(
   db: SupabaseClient,
   userId: string,
@@ -96,26 +115,42 @@ export async function buildSources(
   settings: AppSettings,
   env: RunEnv,
   fetchImpl?: FetchLike,
-): Promise<Partial<Record<SourceId, JobSource>>> {
+): Promise<BuiltSources> {
   const s = settings.sources;
   const out: Partial<Record<SourceId, JobSource>> = {};
-  if (s.linkedin.enabled) out.linkedin = createLinkedInSource({ fetch: fetchImpl });
-  if (s.freehire.enabled) out.freehire = createFreehireSource({ fetch: fetchImpl });
+  const errors: Partial<Record<SourceId, string>> = {};
+  const attempt = async (id: SourceId, make: () => Promise<JobSource | undefined>) => {
+    try {
+      const src = await make();
+      if (src) out[id] = src;
+    } catch (e) {
+      errors[id] = `setup failed: ${(e as Error).message}`;
+    }
+  };
+
+  if (s.linkedin.enabled)
+    await attempt("linkedin", async () => createLinkedInSource({ fetch: fetchImpl }));
+  if (s.freehire.enabled)
+    await attempt("freehire", async () => createFreehireSource({ fetch: fetchImpl }));
   if (s.adzuna.enabled && env.ADZUNA_APP_ID && env.ADZUNA_APP_KEY) {
-    out.adzuna = createAdzunaSource({
-      appId: env.ADZUNA_APP_ID,
-      appKey: env.ADZUNA_APP_KEY,
-      fetch: fetchImpl,
-    });
+    await attempt("adzuna", async () =>
+      createAdzunaSource({
+        appId: env.ADZUNA_APP_ID!,
+        appKey: env.ADZUNA_APP_KEY!,
+        fetch: fetchImpl,
+      }),
+    );
   }
   if (s.watchlist.enabled) {
-    const { data } = await db
-      .from("watchlist")
-      .select("id,company,ats,board_slug,last_etag")
-      .eq("user_id", userId)
-      .eq("enabled", true);
-    if (data?.length) {
-      out.watchlist = createWatchlistSource(
+    await attempt("watchlist", async () => {
+      const { data, error } = await db
+        .from("watchlist")
+        .select("id,company,ats,board_slug,last_etag")
+        .eq("user_id", userId)
+        .eq("enabled", true);
+      if (error) throw new Error(error.message);
+      if (!data?.length) return undefined;
+      return createWatchlistSource(
         data.map((w) => ({
           company: w.company,
           ats: w.ats,
@@ -152,26 +187,28 @@ export async function buildSources(
           },
         },
       );
-    }
+    });
   }
   const cap = Math.min(
     Number(env.APIFY_MONTHLY_BUDGET_USD ?? s.apify.monthlyBudgetUsd),
     s.apify.monthlyBudgetUsd,
   );
-  for (const site of ["naukri", "indeed", "wellfound"] as const) {
+  for (const site of ["naukri", "indeed", "wellfound", "linkedin"] as const) {
     const cfg = s.apify[site];
     if (cfg.enabled && cfg.actorId && env.APIFY_TOKEN) {
-      out[`apify-${site}`] = createApifySource({
-        token: env.APIFY_TOKEN,
-        site,
-        config: cfg,
-        monthlyCapUsd: cap,
-        ledger: supabaseLedger(db, userId, runId),
-        fetch: fetchImpl,
-      });
+      await attempt(`apify-${site}`, async () =>
+        createApifySource({
+          token: env.APIFY_TOKEN!,
+          site,
+          config: ApifyActorConfigSchema.parse(cfg),
+          monthlyCapUsd: cap,
+          ledger: supabaseLedger(db, userId, runId),
+          fetch: fetchImpl,
+        }),
+      );
     }
   }
-  return out;
+  return { sources: out, errors };
 }
 
 const toInput = (r: RawJob) => ({
@@ -190,6 +227,47 @@ const toInput = (r: RawJob) => ({
   active: r.active,
 });
 
+interface PrevState {
+  status?: string | null;
+  consecutive_errors?: number | null;
+  consecutive_empty?: number | null;
+}
+
+/**
+ * Health after one run of a source (spec Phase 4): "0 results or errors 2 runs in a row" → red.
+ * - consecutive_empty: runs in a row that returned nothing (failed or empty). Not counted for the
+ *   watchlist, whose feeds are filtered to BA titles and are legitimately empty most of the time.
+ * - consecutive_errors: runs in a row where every query failed.
+ * A budget pause is not a failure: counters are left as they were.
+ */
+export function nextHealth(
+  id: SourceId,
+  st: SourceStats,
+  prev: PrevState | null | undefined,
+  codes: Set<string>,
+): { status: string; success: boolean; consecutiveErrors: number; consecutiveEmpty: number } {
+  const prevErr = prev?.consecutive_errors ?? 0;
+  const prevEmpty = prev?.consecutive_empty ?? 0;
+  if (codes.has("budget_exceeded") && st.fetched === 0)
+    return {
+      status: "budget_paused",
+      success: false,
+      consecutiveErrors: prevErr,
+      consecutiveEmpty: prevEmpty,
+    };
+  const failedAll = st.errors.length > 0 && st.fetched === 0;
+  const consecutiveErrors = failedAll ? prevErr + 1 : 0;
+  const consecutiveEmpty = id !== "watchlist" && st.fetched === 0 ? prevEmpty + 1 : 0;
+  const status = codes.has("schema_mismatch")
+    ? "schema_mismatch"
+    : codes.has("blocked") || (id === "linkedin" && consecutiveEmpty >= RED_AFTER)
+      ? "blocked_in_cloud"
+      : failedAll || consecutiveEmpty >= RED_AFTER || consecutiveErrors >= RED_AFTER
+        ? "degraded"
+        : "ok";
+  return { status, success: !failedAll, consecutiveErrors, consecutiveEmpty };
+}
+
 export async function runForUser(opts: {
   db: SupabaseClient;
   userId: string;
@@ -202,6 +280,10 @@ export async function runForUser(opts: {
   log?: (line: string) => void;
   /** Stop starting new work after this many ms (Edge Function wall-clock). */
   deadlineMs?: number;
+  /** Job store override (tests use the in-memory repo). */
+  repo?: Repo;
+  /** Source construction override (tests inject fake sources). */
+  makeSources?: () => Promise<BuiltSources>;
 }): Promise<RunResult> {
   const { db, userId } = opts;
   const t0 = Date.now();
@@ -254,10 +336,14 @@ export async function runForUser(opts: {
     runId = data.id as string;
   }
 
-  const repo = new SupabaseRepo(db, userId);
-  const available = await buildSources(db, userId, runId, settings, opts.env, opts.fetch);
+  const repo = opts.repo ?? new SupabaseRepo(db, userId);
+  const built = opts.makeSources
+    ? await opts.makeSources()
+    : await buildSources(db, userId, runId, settings, opts.env, opts.fetch);
+  const available = built.sources;
   const result: RunResult = { runId, sources: {}, rank: null };
   const newIds: string[] = [];
+  const today = dayIST();
 
   const progress = async (status = "running") => {
     const total = Object.values(result.sources);
@@ -281,17 +367,36 @@ export async function runForUser(opts: {
       .eq("id", runId);
   };
 
-  for (const id of opts.sources) {
-    const st: SourceStats = { fetched: 0, new: 0, dupes: 0, filtered: 0, closed: 0, errors: [] };
-    result.sources[id] = st;
+  const linkedinQueries = () =>
+    // ≤ 4 queries per run (decision 4): every query for Chennai; remote-India comes from the other sources.
+    settings.queries.slice(0, settings.sources.linkedin.maxQueries).map((q) => ({
+      query: q,
+      location: settings.sources.linkedin.location,
+      remote: false,
+    }));
+  const queriesFor = (id: SourceId) =>
+    id === "watchlist"
+      ? [{ query: "", location: "", remote: false }]
+      : id === "linkedin" || id === "apify-linkedin"
+        ? linkedinQueries()
+        : settings.queries.flatMap((q) =>
+            settings.searchLocations.map((l) => ({ query: q, ...l })),
+          );
+
+  /**
+   * One source, start to finish: lease → limits → every query → ingest → health. Returns the health
+   * status written to source_state, or null when the source was skipped without running.
+   */
+  const runSource = async (id: SourceId, st: SourceStats): Promise<string | null> => {
     const src = available[id];
     if (!src) {
-      st.skipped = "disabled or not configured";
-      continue;
+      st.skipped = built.errors[id] ?? "disabled or not configured";
+      if (built.errors[id]) st.errors.push(built.errors[id]!);
+      return null;
     }
     if (outOfTime()) {
       st.skipped = "out of time";
-      continue;
+      return null;
     }
     const { data: got } = await db.rpc("claim_source", {
       p_user: userId,
@@ -301,20 +406,33 @@ export async function runForUser(opts: {
     if (!got) {
       st.skipped = "another run is fetching this source";
       log(`${id}: locked, skipped`);
-      continue;
+      return null;
     }
-    const { data: state } = await db
-      .from("source_state")
-      .select("*")
-      .eq("user_id", userId)
-      .eq("source", id)
-      .single();
-    const today = dayIST();
-    const runsToday = state?.runs_today_date === today ? (state.runs_today as number) : 0;
     try {
-      if (id === "linkedin" && runsToday >= settings.sources.linkedin.maxRunsPerDay) {
+      const { data: state } = await db
+        .from("source_state")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("source", id)
+        .maybeSingle();
+      const runsToday = state?.runs_today_date === today ? (state.runs_today as number) : 0;
+      // LinkedIn already found blocked from the cloud today: don't hammer it again, go to the backup.
+      if (
+        id === "linkedin" &&
+        opts.trigger !== "local" &&
+        state?.status === "blocked_in_cloud" &&
+        runsToday >= 1
+      ) {
+        st.skipped = "blocked in the cloud (already checked today)";
+        st.status = "blocked_in_cloud";
+        return "blocked_in_cloud";
+      }
+      if (
+        (id === "linkedin" || id === "apify-linkedin") &&
+        runsToday >= settings.sources.linkedin.maxRunsPerDay
+      ) {
         st.skipped = `daily limit (${settings.sources.linkedin.maxRunsPerDay} runs) reached`;
-        continue;
+        return null;
       }
       // Recency window: since the last successful run (min 1 day), capped by maxJobAgeDays.
       const since = state?.last_window_end ? Date.parse(state.last_window_end) : 0;
@@ -323,22 +441,9 @@ export async function runForUser(opts: {
         : settings.maxJobAgeDays;
       const postedWithinDays = Math.min(days, settings.maxJobAgeDays);
 
-      let blocked = false;
+      const codes = new Set<string>();
       (src as { resetRun?: () => void }).resetRun?.();
-      const queries =
-        id === "watchlist"
-          ? [{ query: "", location: "", remote: false }]
-          : id === "linkedin"
-            ? // ≤ 4 queries per run (decision 4): every query for Chennai; remote-India comes from the other sources.
-              settings.queries.slice(0, settings.sources.linkedin.maxQueries).map((q) => ({
-                query: q,
-                location: settings.sources.linkedin.location,
-                remote: false,
-              }))
-            : settings.queries.flatMap((q) =>
-                settings.searchLocations.map((l) => ({ query: q, ...l })),
-              );
-      for (const q of queries) {
+      for (const q of queriesFor(id)) {
         if (outOfTime()) break;
         let raws: RawJob[] = [];
         try {
@@ -352,9 +457,8 @@ export async function runForUser(opts: {
         } catch (e) {
           const err = e as SourceError;
           st.errors.push(`${q.query || id}: ${err.message}`);
-          if (err.code === "blocked") blocked = true;
-          if (err.code === "budget_exceeded" || err.code === "blocked" || err.code === "auth")
-            break;
+          if (err.code) codes.add(err.code);
+          if (["budget_exceeded", "blocked", "auth", "schema_mismatch"].includes(err.code)) break;
           continue;
         }
         st.fetched += raws.length;
@@ -372,43 +476,75 @@ export async function runForUser(opts: {
           else if (r.outcome === "invalid") st.errors.push(r.error);
         }
       }
-      const failedAll = st.errors.length > 0 && st.fetched === 0;
-      const budget = st.errors.some((e) => e.includes("Apify budget"));
-      const empty = st.fetched === 0 && !failedAll;
-      const consecutiveEmpty = empty ? (state?.consecutive_empty ?? 0) + 1 : 0;
-      const status = budget
-        ? "budget_paused"
-        : blocked || (id === "linkedin" && consecutiveEmpty >= 2)
-          ? "blocked_in_cloud"
-          : failedAll || consecutiveEmpty >= 2
-            ? "degraded"
-            : "ok";
+
+      const h = nextHealth(id, st, state, codes);
+      st.status = h.status;
       await db
         .from("source_state")
         .update({
-          status,
+          status: h.status,
           last_run_at: new Date().toISOString(),
-          ...(failedAll
-            ? {}
-            : {
+          ...(h.success
+            ? {
                 last_success_at: new Date().toISOString(),
                 last_window_end: new Date(t0).toISOString(),
-              }),
-          last_error: st.errors[0] ?? null,
-          consecutive_errors: failedAll ? (state?.consecutive_errors ?? 0) + 1 : 0,
-          consecutive_empty: consecutiveEmpty,
+              }
+            : {}),
+          last_error: st.errors[0]?.slice(0, 1000) ?? null,
+          consecutive_errors: h.consecutiveErrors,
+          consecutive_empty: h.consecutiveEmpty,
           runs_today: runsToday + 1,
           runs_today_date: today,
         })
         .eq("user_id", userId)
         .eq("source", id);
       log(
-        `${id}: fetched ${st.fetched}, new ${st.new}, dupes ${st.dupes}, filtered ${st.filtered}, errors ${st.errors.length} → ${status}`,
+        `${id}: fetched ${st.fetched}, new ${st.new}, dupes ${st.dupes}, filtered ${st.filtered}, errors ${st.errors.length} → ${h.status}`,
       );
+      return h.status;
     } finally {
       await db.rpc("release_source", { p_user: userId, p_source: id });
-      await progress();
     }
+  };
+
+  const fresh = (): SourceStats => ({
+    fetched: 0,
+    new: 0,
+    dupes: 0,
+    filtered: 0,
+    closed: 0,
+    errors: [],
+  });
+  // Every source is isolated: whatever one does (throws, hangs up, runs out of budget), the next one runs.
+  for (const id of opts.sources) {
+    const st = fresh();
+    result.sources[id] = st;
+    let status: string | null = null;
+    try {
+      status = await runSource(id, st);
+    } catch (e) {
+      st.errors.push(`${id}: ${(e as Error).message}`);
+      log(`${id}: crashed: ${(e as Error).message}`);
+    }
+    const backup = FALLBACKS[id];
+    if (backup && status === "blocked_in_cloud" && opts.trigger !== "local") {
+      const bst: SourceStats = { ...fresh(), fallbackFor: id };
+      result.sources[backup] = bst;
+      if (!available[backup]) {
+        bst.skipped =
+          built.errors[backup] ??
+          "backup not configured (Settings → Search & sources → Apify LinkedIn)";
+        log(`${id}: blocked in the cloud; no backup configured`);
+      } else {
+        log(`${id}: blocked in the cloud → running backup ${backup}`);
+        try {
+          await runSource(backup, bst);
+        } catch (e) {
+          bst.errors.push(`${backup}: ${(e as Error).message}`);
+        }
+      }
+    }
+    await progress().catch(() => {});
   }
 
   // Rank: this run's new jobs plus anything still waiting from earlier runs.

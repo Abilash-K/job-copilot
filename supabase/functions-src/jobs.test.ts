@@ -29,6 +29,35 @@ describe("jobs function", () => {
   });
 });
 
+describe("detect_ats", () => {
+  it("detects + confirms a board, refuses private addresses, caps the batch", async () => {
+    const seen: string[] = [];
+    const fetchImpl = (async (u: string) => {
+      seen.push(String(u));
+      return Response.json({ jobs: [], meta: { total: 3 } });
+    }) as unknown as typeof fetch;
+    const r = await handle(
+      {
+        action: "detect_ats",
+        lines: [
+          { url: "boards.greenhouse.io/fourkites" },
+          { url: "http://169.254.169.254/careers", company: "Metadata" },
+        ],
+      },
+      noDb,
+      {},
+      fetchImpl,
+    );
+    const results = (r.body as { results: Record<string, unknown>[] }).results;
+    expect(results[0]).toMatchObject({ ok: true, ats: "greenhouse", boardSlug: "fourkites" });
+    expect(results[1]).toMatchObject({ ok: false, company: "Metadata" });
+    expect(seen.some((u) => u.includes("169.254"))).toBe(false);
+
+    const tooMany = Array.from({ length: 11 }, (_, i) => ({ url: `https://c${i}.example.com` }));
+    expect((await handle({ action: "detect_ats", lines: tooMany }, noDb, {})).status).toBe(400);
+  });
+});
+
 describe("fetchPosting", () => {
   it("refuses private and non-http addresses", () => {
     for (const u of [

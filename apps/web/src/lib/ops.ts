@@ -21,6 +21,7 @@ export const SOURCE_IDS = [
   "apify-naukri",
   "apify-indeed",
   "apify-wellfound",
+  "apify-linkedin",
 ] as const;
 export type SourceKey = (typeof SOURCE_IDS)[number];
 
@@ -32,6 +33,7 @@ export const SOURCE_NAMES: Record<string, string> = {
   "apify-naukri": "Naukri (Apify)",
   "apify-indeed": "Indeed (Apify)",
   "apify-wellfound": "Wellfound (Apify)",
+  "apify-linkedin": "LinkedIn backup (Apify)",
   manual: "Manual",
 };
 
@@ -251,4 +253,58 @@ export async function updateWatch(id: string, patch: Partial<WatchRow>) {
 }
 export async function deleteWatch(id: string) {
   check(await db().from("watchlist").delete().eq("id", id));
+}
+
+// ---------------------------------------------------------------- watchlist growth (Phase 4)
+
+export interface DetectedRow {
+  url: string;
+  ok: boolean;
+  ats?: WatchRow["ats"];
+  boardSlug?: string;
+  /** The ATS feed was too slow to confirm the board. */
+  unconfirmed?: boolean;
+  company: string;
+  error?: string;
+}
+
+/** Detect ATS + board slug for careers URLs (server-side; ≤ 10 per call, so callers batch). */
+export async function detectAts(
+  lines: { url: string; company?: string }[],
+): Promise<DetectedRow[]> {
+  const { data, error } = await db().functions.invoke("jobs", {
+    body: { action: "detect_ats", lines },
+  });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    const msg = ctx
+      ? ((await ctx.json().catch(() => null)) as { error?: string } | null)?.error
+      : null;
+    throw new Error(msg ?? error.message);
+  }
+  return (data as { results: DetectedRow[] }).results;
+}
+
+// ---------------------------------------------------------------- health alerts (Phase 4)
+
+/** Runs in a row with 0 results or a total failure before a source turns red. */
+export const RED_AFTER = 2;
+
+/** Red badge: 0 results or errors 2 runs in a row, blocked in the cloud, or actor output broken. */
+export function isRed(h: Partial<SourceStateRow>): boolean {
+  return (
+    (h.consecutive_errors ?? 0) >= RED_AFTER ||
+    (h.consecutive_empty ?? 0) >= RED_AFTER ||
+    h.status === "blocked_in_cloud" ||
+    h.status === "schema_mismatch"
+  );
+}
+
+export function sourceEnabled(s: AppSettings, id: string): boolean {
+  if (id === "watchlist") return s.sources.watchlist.enabled;
+  if (id === "linkedin") return s.sources.linkedin.enabled;
+  if (id === "adzuna") return s.sources.adzuna.enabled;
+  if (id === "freehire") return s.sources.freehire.enabled;
+  const site = id.replace("apify-", "") as "naukri" | "indeed" | "wellfound" | "linkedin";
+  return Boolean(s.sources.apify[site]?.enabled && s.sources.apify[site]?.actorId);
 }

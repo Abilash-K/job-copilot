@@ -6,6 +6,8 @@ import type { WatchlistAts } from "./types.js";
 export interface DetectedAts {
   ats: WatchlistAts;
   boardSlug: string;
+  /** The feed didn't answer in time (slow ATS API), so the board couldn't be confirmed. */
+  unconfirmed?: boolean;
 }
 
 export interface DetectOptions {
@@ -96,7 +98,7 @@ function normaliseUrl(input: string): URL | null {
 export async function confirmBoard(
   candidate: DetectedAts,
   opts: DetectOptions = {},
-): Promise<{ ok: boolean; total: number }> {
+): Promise<{ ok: boolean; total: number; timedOut?: boolean }> {
   const adapter = ADAPTERS[candidate.ats];
   try {
     const ctx = adapterContext(
@@ -107,8 +109,8 @@ export async function confirmBoard(
     // SmartRecruiters answers 200 + totalFound 0 for companies that don't exist.
     if (candidate.ats === "smartrecruiters" && res.total === 0) return { ok: false, total: 0 };
     return { ok: true, total: res.total };
-  } catch {
-    return { ok: false, total: 0 };
+  } catch (e) {
+    return { ok: false, total: 0, timedOut: (e as { code?: string }).code === "timeout" };
   }
 }
 
@@ -145,9 +147,13 @@ export async function detectAts(
   }
   if (opts.skipConfirm) return candidates[0] ?? null;
 
+  let slow: DetectedAts | null = null;
   for (const [i, c] of candidates.slice(0, 3).entries()) {
     if (i > 0) await sleep(1000);
-    if ((await confirmBoard(c, { ...opts, sleep })).ok) return c;
+    const r = await confirmBoard(c, { ...opts, sleep });
+    if (r.ok) return c;
+    slow ??= r.timedOut ? c : null;
   }
-  return null;
+  // A real board whose API is merely slow (Lever can take 30 s+) beats "not found"; the UI says so.
+  return slow ? { ...slow, unconfirmed: true } : null;
 }

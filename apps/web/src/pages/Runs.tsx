@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import {
   Accordion,
   AccordionItem,
@@ -22,8 +23,11 @@ import {
   getApifySpend,
   getLlmUsageToday,
   getSettings,
+  isRed,
   listRuns,
   listSourceHealth,
+  RED_AFTER,
+  sourceEnabled,
   SOURCE_NAMES,
   useLiveRuns,
   type RunRow,
@@ -35,6 +39,8 @@ const STATUS_COLOR: Record<string, "success" | "warning" | "danger" | "default" 
   degraded: "warning",
   blocked_in_cloud: "danger",
   budget_paused: "warning",
+  schema_mismatch: "danger",
+  standby: "default",
   disabled: "default",
   done: "success",
   done_with_errors: "warning",
@@ -48,6 +54,8 @@ const STATUS_LABEL: Record<string, string> = {
   degraded: "Degraded",
   blocked_in_cloud: "Blocked in cloud",
   budget_paused: "Budget paused",
+  schema_mismatch: "Output changed",
+  standby: "Standby",
   done_with_errors: "Done with errors",
 };
 
@@ -57,41 +65,85 @@ function nextMonth(): string {
   return d.toISOString().slice(0, 10);
 }
 
-function HealthCard({ h, enabled }: { h: SourceHealth; enabled: boolean }) {
-  const status = !enabled ? "disabled" : (h.status ?? "not run");
-  const red =
-    (h.consecutive_errors ?? 0) >= 2 ||
-    (h.consecutive_empty ?? 0) >= 2 ||
-    status === "blocked_in_cloud";
+function HealthCard({
+  h,
+  enabled,
+  spend,
+}: {
+  h: SourceHealth;
+  enabled: boolean;
+  /** Apify spend this month for this source (Apify sources only). */
+  spend?: number;
+}) {
+  const standby = h.source === "apify-linkedin" && enabled && !h.status;
+  const status = !enabled ? "disabled" : standby ? "standby" : (h.status ?? "not run");
+  const red = enabled && isRed(h);
+  const bad = Math.max(h.consecutive_errors ?? 0, h.consecutive_empty ?? 0);
   return (
-    <Card shadow="sm" className={red ? "border border-danger-200" : ""}>
+    <Card
+      shadow="sm"
+      className={red ? "border border-danger-300" : ""}
+      data-testid={`source-${h.source}`}
+    >
       <CardBody className="gap-2 p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-small font-semibold text-foreground">
             {SOURCE_NAMES[h.source] ?? h.source}
           </p>
-          <Chip size="sm" variant="flat" color={STATUS_COLOR[status] ?? "default"}>
-            {STATUS_LABEL[status] ?? status.replace(/_/g, " ")}
-          </Chip>
+          <div className="flex shrink-0 items-center gap-1">
+            {red && (
+              <Chip size="sm" color="danger" variant="solid" aria-label="Needs attention">
+                {status === "schema_mismatch"
+                  ? "Swap actor"
+                  : status === "blocked_in_cloud"
+                    ? "Blocked"
+                    : `${bad} bad runs`}
+              </Chip>
+            )}
+            <Chip size="sm" variant="flat" color={STATUS_COLOR[status] ?? "default"}>
+              {STATUS_LABEL[status] ?? status.replace(/_/g, " ")}
+            </Chip>
+          </div>
         </div>
-        <p className="text-tiny text-default-500">
-          {h.last_success_at ? `Last success ${ago(h.last_success_at)}` : "Never succeeded yet"} ·{" "}
-          {h.itemsThisWeek} seen this week
-        </p>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-tiny">
+          <dt className="text-default-500">Last success</dt>
+          <dd className="text-right text-foreground">
+            {h.last_success_at ? ago(h.last_success_at) : "never"}
+          </dd>
+          <dt className="text-default-500">Items this week</dt>
+          <dd className="text-right text-foreground">{h.itemsThisWeek}</dd>
+          {spend !== undefined && (
+            <>
+              <dt className="text-default-500">Apify spend (month)</dt>
+              <dd className="text-right text-foreground">${spend.toFixed(3)}</dd>
+            </>
+          )}
+        </dl>
         {h.last_error && enabled && (
           <Tooltip content={h.last_error} className="max-w-sm">
             <p className="truncate text-tiny text-danger">{h.last_error}</p>
           </Tooltip>
         )}
-        {status === "blocked_in_cloud" && (
+        {standby && (
           <p className="text-tiny text-default-600">
-            Run it from home instead:{" "}
-            <code className="text-tiny">pnpm runner fetch --source linkedin</code>
+            Runs automatically when LinkedIn is blocked from the cloud.
           </p>
         )}
-        {h.source.startsWith("apify-") && (h.consecutive_errors ?? 0) >= 2 && (
+        {status === "blocked_in_cloud" && (
           <p className="text-tiny text-default-600">
-            Output stopped validating? Try swapping the actor in Settings.
+            The Apify LinkedIn backup takes over automatically (if switched on). Or run it from
+            home: <code className="text-tiny">pnpm runner fetch --source linkedin</code>
+          </p>
+        )}
+        {h.source.startsWith("apify-") && (status === "schema_mismatch" || red) && (
+          <p className="text-tiny text-default-600">
+            {status === "schema_mismatch"
+              ? "This actor's output no longer matches. "
+              : "This actor keeps failing. "}
+            <Link to="/settings/search" className="text-primary underline">
+              Swap the actor in Settings
+            </Link>{" "}
+            (see docs/apify-actor-report.md for the runner-up).
           </p>
         )}
       </CardBody>
@@ -140,17 +192,8 @@ export function Runs() {
   const spent = spend.data?.spent ?? 0;
   const apifyPaused = spent >= cap || (health.data ?? []).some((h) => h.status === "budget_paused");
   const notes = fetch.data?.dispatched.flatMap((d) => d.notes) ?? [];
-  const enabledOf = (id: string) =>
-    id === "watchlist"
-      ? s.sources.watchlist.enabled
-      : id === "linkedin"
-        ? s.sources.linkedin.enabled
-        : id === "adzuna"
-          ? s.sources.adzuna.enabled
-          : id === "freehire"
-            ? s.sources.freehire.enabled
-            : (s.sources.apify[id.replace("apify-", "") as "naukri" | "indeed" | "wellfound"]
-                ?.enabled ?? false);
+  const enabledOf = (id: string) => sourceEnabled(s, id);
+  const red = (health.data ?? []).filter((h) => enabledOf(h.source) && isRed(h));
 
   return (
     <>
@@ -163,6 +206,16 @@ export function Runs() {
         {apifyPaused && (
           <Alert color="warning" title="Apify budget reached">
             Naukri, Indeed and Wellfound are paused until {nextMonth()}. Free sources keep running.
+          </Alert>
+        )}
+        {red.length > 0 && (
+          <Alert
+            color="danger"
+            title={`${red.length} ${red.length > 1 ? "sources need" : "source needs"} attention`}
+          >
+            {red.map((h) => SOURCE_NAMES[h.source] ?? h.source).join(", ")}: no results or errors{" "}
+            {RED_AFTER} runs in a row, blocked, or the actor's output changed. Other sources keep
+            running.
           </Alert>
         )}
         {fetch.isSuccess && (
@@ -222,6 +275,10 @@ export function Runs() {
           <h2 id="health-h" className="mb-3 text-medium font-semibold">
             Sources
           </h2>
+          <p className="-mt-2 mb-3 text-tiny text-default-500">
+            A source turns red after {RED_AFTER} runs in a row with no results or errors. One source
+            failing never stops the others.
+          </p>
           {health.isLoading ? (
             <Loading />
           ) : health.error ? (
@@ -229,7 +286,16 @@ export function Runs() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {health.data!.map((h) => (
-                <HealthCard key={h.source} h={h} enabled={enabledOf(h.source)} />
+                <HealthCard
+                  key={h.source}
+                  h={h}
+                  enabled={enabledOf(h.source)}
+                  spend={
+                    h.source.startsWith("apify-")
+                      ? (spend.data?.bySource[h.source] ?? 0)
+                      : undefined
+                  }
+                />
               ))}
             </div>
           )}

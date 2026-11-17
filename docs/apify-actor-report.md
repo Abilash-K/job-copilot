@@ -148,3 +148,56 @@ Assumptions: 22 weekdays. Worst case means every run returns the full 25 items. 
 **Recommendation: Plan B.** One "Fetch now" sweep (8 Naukri + 4 Indeed + 1 Wellfound run) costs about $0.08 typical and $0.19 worst case. At typical yield, Plan B therefore leaves room for more than 30 manual fetches a month. The existing budget guard (`spent + estimate > cap` means skip) stops anything beyond that.
 
 Follow-up for Plan B: Naukri's "India remote" location needs `workMode:"remote"` with an empty location. The current single template can't switch that per location. Either add a second Naukri config or treat `{{location}}` = `""` together with a static `workMode`.
+
+---
+
+## 6. LinkedIn (backup for the guest connector)
+
+This actor runs only when the free LinkedIn guest connector is blocked from GitHub Actions. Data collected 17 Nov 2026 with the same method as above: store search for "linkedin jobs" / "linkedin jobs scraper", actor details, default-build input schemas, 30-day public run stats. Profile, company, post and recruiter-finder actors were excluded, and so were actors that need LinkedIn cookies or a login. Every candidate below scrapes the public guest search. Prices are the FREE-tier event prices that apply to our account.
+
+**Trial rules:** the same as above (`maxItems=10` in the input and as the run option, `maxTotalChargeUsd=0.10`, `timeout=180`, list mode). Query "business analyst", location "Chennai, Tamil Nadu, India", newest first. The posting window was the last 3 days where the actor allows it and 24 h otherwise.
+
+**Trial spend:** usage was **$0.1415** before and **$0.1507** after, for 3 runs: **$0.0093** in total.
+
+| Actor | List price /1k | Detail mode | Start fee | Users total / 30 d | Runs total | Success (30 d) | Last build | India / recency | Fields (list mode) | Trial: items / relevant / cost / duration / status |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **valig/linkedin-jobs-scraper** ✅ | $0.40 | none needed: the **full description** comes in list mode | $0.001 | 42,295 / 9,199 | 1.86 M | 98.6 % | 27 Oct 2026 | free-text `location`; `datePosted` enum (24 h / week / month) plus `urlParam` passthrough, so **`f_TPR=r259200` (3 days) works** | id (numeric LinkedIn job id), url (canonical `in.linkedin.com/jobs/view/…-<id>`), title, companyName, location, postedDate ISO, contractType, experienceLevel, applicationsCount, description + descriptionHtml | 10 / **9** (8 BA plus 1 "Analyst L2"; the 10th was an Amex product-management role) / $0.0050 / 6 s / SUCCEEDED |
+| blackfalcondata/linkedin-job-scraper | $0.27 | `enrichDetails` (one extra request per job) needed for the description | $0.0005 | 314 / 116 | 12.5k | 98.9 % | 14 Nov 2026 | free-text `location`, `country` field; `datePosted`: lastHour / last24h / last7d / last30d (no 3 days) | jobId (**a hash**; the LinkedIn id is in `linkedinJobId`), jobUrl, title, company, location, postedAt ISO, skills, `aiSummary` (title · company · location), **no description** | 10 / **9** (24 h window; the same jobs as valig) / $0.0035 / 4 s / SUCCEEDED |
+| kaix/linkedin-jobs-scraper | **$0.06** | `fetchDetails` (+$0.01/1k) needed for the description | $0.00005 | 1,274 / 231 | 81k | **91.4 %** (2,022 time-outs in 30 days) | 6 Nov 2026 | free-text `location`; `datePostedSeconds` (any window) | jobId, jobUrl, title, company, location, postedDate (date only), about 80 keys that are mostly null in list mode | 10 / **3** (`sortBy:"recent"` filled the run with Verizon, Prodapt and Hitachi non-BA roles) / $0.0009 / 9 s / SUCCEEDED |
+| curious_coder/linkedin-jobs-scraper (desk check) | $2.00 | `scrapeCompany` adds requests | $0.00005 (min. charge $0.001) | 182,336 / 13,770 | 4.9 M | 98.9 % | 7 Nov 2026 | free text or `geoId`; `datePosted`: past24Hours / pastWeek / pastMonth | – | not trialled: the most popular, but 5× valig's price for the same guest-search data |
+| cheap_scraper/linkedin-job-scraper (desk check) | $0.70 | company enrichment optional | $0.005 | 57,634 / 4,789 | 627k | 98.6 % | 12 Nov 2026 | `locations[]`; `publishedAt` r86400 / r604800 / r2592000 | – | not trialled: costs more than valig and has a 5× start fee |
+| bebity/linkedin-jobs-scraper (desk check) | $1.50 | +$1.00 per 1k for a premium company profile (on by default) | $0.00005 | 49,520 / 4,513 | 4.4 M | 97.0 % | 6 Nov 2026 | `locations[]`; `publishedAt` enum | – | not trialled: expensive, and its company profile is billed by default |
+
+**Pick: `valig/linkedin-jobs-scraper`.** It is the only cheap candidate that returns the **full job description in list mode**, so the pre-filter and scorer get the same input as from the guest connector, with no detail-mode surcharge. It had the best relevance in the trial (9/10 Chennai analyst roles, all posted 16–17 Nov), the second-largest user base (9.2k users in the last 30 days) and 98.6 % success. Its `id` is the numeric LinkedIn job id and its URL is the canonical `/jobs/view/` URL. That should dedupe directly against jobs from the guest connector.
+
+- blackfalcondata is 30 % cheaper per item, but it has no description without `enrichDetails`, it has no 3-day window, and its `jobId` is a content hash, which would break dedupe by LinkedIn id. It is the runner-up if valig breaks: point the mapper's id at `linkedinJobId`.
+- kaix is almost free, but its "recent" mode returned mostly off-topic roles and it has the worst reliability (91 %).
+
+```json
+{
+  "actorId": "valig/linkedin-jobs-scraper",
+  "input": {
+    "keywords": "{{query}}",
+    "location": "{{location}}",
+    "urlParam": [{ "key": "f_TPR", "value": "r259200" }],
+    "limit": "{{maxItems}}"
+  },
+  "maxItems": 25,
+  "pricePer1000": 0.4,
+  "startFeeUsd": 0.001,
+  "detailMode": false
+}
+```
+
+`datePosted` only offers 24 h, a week or a month. The 3-day window therefore goes through `urlParam` as LinkedIn's own `f_TPR` parameter, in seconds. The trial confirmed that the actor applies it. The window is fixed at 3 days because `renderInput` turns a lone `"{{days}}"` into a number and can't convert days into `r<seconds>`. As with Indeed, this covers Monday runs, and dedupe handles the overlap. If a 24 h window is enough, replace `urlParam` with `"datePosted": "r86400"`.
+
+**Mapper:** `mapApifyItem("linkedin", item)` maps all 10 valig trial items to a valid RawJob without any new aliases: `url`, `title`, `companyName`, `location`, `postedDate`, `description`, `id` → `sourceJobId`, and `contractType` → `employmentType`. The blackfalcondata and kaix items also map 10/10, but neither has a description. Two caveats:
+
+- valig's `workType` is the **industry** (e.g. "IT Services and IT Consulting"), not the work mode. It is correctly not aliased, so work mode falls back to the location and title heuristic.
+- valig's plain-text `description` joins HTML blocks without whitespace (e.g. "Key Responsibilities:1. Stakeholder…"). This is fine for keyword matching. `descriptionHtml` is there if cleaner text is needed.
+
+The fixture is `packages/sources/src/apify/__fixtures__/linkedin-valig.json`: 3 items, descriptions trimmed to 600 characters, recruiter fields blanked.
+
+**Per-run cost** (25 items at most): **worst $0.011** (25 × $0.0004 + $0.001). **Typical about $0.007** (about 15 items). The main query hit the 10-item trial cap easily, so expect close to the worst case for "business analyst" in Chennai.
+
+If the guest connector were blocked on *every* run, the backup would add 4 q × Chennai × 22 = 88 runs, about **$0.97 worst** a month. On top of Plan B's $4.07 worst case, that would exceed the $4.50 cap. At typical yield it is $1.70 + about $0.62, roughly $2.30, which fits. Since it is a fallback, keep it to Chennai only (not × 2 locations). The budget guard already skips runs once the cap would be crossed.

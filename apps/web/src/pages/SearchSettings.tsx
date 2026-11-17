@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Input, Slider, Switch, Textarea } from "@heroui/react";
 import { Save } from "lucide-react";
-import { AppSettingsSchema, type AppSettings } from "@jc/core/browser";
+import { APIFY_LINKEDIN_RECOMMENDED, AppSettingsSchema, type AppSettings } from "@jc/core/browser";
 import { PageHeader } from "@/components/PageHeader";
 import { SettingsNav } from "@/components/SettingsNav";
 import { SectionCard as Section } from "@/components/SectionCard";
@@ -27,6 +27,7 @@ const APIFY_SITES = [
   ["naukri", "Naukri"],
   ["indeed", "Indeed"],
   ["wellfound", "Wellfound"],
+  ["linkedin", "LinkedIn backup (runs only while the free LinkedIn connector is blocked)"],
 ] as const;
 
 export function SearchSettings() {
@@ -312,8 +313,8 @@ export function SearchSettings() {
         </Section>
 
         <Section
-          title="Apify (Naukri, Indeed, Wellfound)"
-          description="Paid from Apify's free $5/month credit. A run is skipped whenever it could push this month's spend over the cap."
+          title="Apify (Naukri, Indeed, Wellfound, LinkedIn backup)"
+          description="Paid from Apify's free $5/month credit. A run is skipped whenever it could push this month's spend over the cap. If an actor's output stops validating, the Sources page flags it: swap the actor ID here."
         >
           <Input
             type="number"
@@ -342,6 +343,24 @@ export function SearchSettings() {
                 >
                   {label}
                 </Switch>
+                {k === "linkedin" && c.actorId !== APIFY_LINKEDIN_RECOMMENDED.actorId && (
+                  <Button
+                    size="sm"
+                    variant="flat"
+                    className="self-start"
+                    onPress={() => {
+                      set((d) => {
+                        Object.assign(d.sources.apify.linkedin, APIFY_LINKEDIN_RECOMMENDED);
+                      });
+                      setInputs((x) => ({
+                        ...x,
+                        linkedin: JSON.stringify(APIFY_LINKEDIN_RECOMMENDED.input, null, 2),
+                      }));
+                    }}
+                  >
+                    Use recommended actor ({APIFY_LINKEDIN_RECOMMENDED.actorId})
+                  </Button>
+                )}
                 <Input
                   label="Actor ID"
                   placeholder="username/actor-name"

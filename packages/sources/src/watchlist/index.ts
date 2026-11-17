@@ -20,3 +20,5 @@ export {
 } from "./detect.js";
 export type { DetectedAts, DetectOptions as DetectAtsOptions } from "./detect.js";
 export { feedUrl as watchlistFeedUrl, boardUrl as watchlistBoardUrl } from "./urls.js";
+export { parseImportList, guessCompany, detectMany } from "./bulk.js";
+export type { ImportLine, DetectResult as AtsDetectResult } from "./bulk.js";

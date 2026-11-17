@@ -68,7 +68,8 @@ export type SourceErrorCode =
   | "bad_response" // unexpected shape / unparsable
   | "not_found"
   | "auth" // bad/missing credentials
-  | "budget_exceeded"; // Apify budget guard
+  | "budget_exceeded" // Apify budget guard
+  | "schema_mismatch"; // Apify actor output no longer maps to RawJob ("swap actor")
 
 export class SourceError extends Error {
   constructor(
