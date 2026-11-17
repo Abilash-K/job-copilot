@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Button } from "@heroui/react";
 import { AuthLayout, PasswordInput } from "@/components/AuthLayout";
 import { authErrorMessage, useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
+import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/app/Notice";
 
 const MIN_PASSWORD = 8;
 
@@ -26,12 +27,11 @@ export function ResetPassword() {
     return (
       <AuthLayout title="Reset password" subtitle="This link is invalid or has expired.">
         <div className="flex flex-col gap-4">
-          <Alert
-            color="warning"
-            variant="faded"
+          <Notice
+            tone="warning"
             description="Request a new reset link from the sign-in page and open it on this device."
           />
-          <Button color="primary" fullWidth onPress={() => navigate("/", { replace: true })}>
+          <Button onClick={() => navigate("/", { replace: true })} className="w-full">
             Go to sign in
           </Button>
         </div>
@@ -59,25 +59,23 @@ export function ResetPassword() {
       <form onSubmit={submit} className="flex flex-col gap-4">
         <PasswordInput
           label="New password"
-          isRequired
+          required
           autoComplete="new-password"
           value={password}
           onValueChange={setPassword}
           description={`At least ${MIN_PASSWORD} characters`}
-          isInvalid={submitted && tooShort}
-          errorMessage={`Use at least ${MIN_PASSWORD} characters`}
+          error={submitted && tooShort ? `Use at least ${MIN_PASSWORD} characters` : undefined}
         />
         <PasswordInput
           label="Confirm password"
-          isRequired
+          required
           autoComplete="new-password"
           value={confirm}
           onValueChange={setConfirm}
-          isInvalid={submitted && mismatch}
-          errorMessage="Passwords don't match"
+          error={submitted && mismatch ? "Passwords don't match" : undefined}
         />
-        {error && <Alert color="danger" variant="faded" description={error} />}
-        <Button type="submit" color="primary" fullWidth className="font-medium" isLoading={busy}>
+        {error && <Notice tone="danger" description={error} />}
+        <Button type="submit" className="font-medium w-full" loading={busy}>
           Update password
         </Button>
       </form>

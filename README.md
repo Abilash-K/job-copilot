@@ -6,7 +6,7 @@ Full spec: [`docs/JOB_COPILOT_BUILD_PLAN.md`](docs/JOB_COPILOT_BUILD_PLAN.md). B
 ## Layout
 
 ```
-apps/web/          React 18 + Vite + Tailwind 4 + HeroUI v2 (HeroUI Figma Kit), Supabase email+password auth, PWA
+apps/web/          React 18 + Vite + Tailwind 4 + shadcn/ui (new-york, Radix), Supabase email+password auth, PWA
 packages/core/     jobKey + postingGuard (exact ports), dedupe, prefilter, triage scoring, coverage, pipeline
 packages/sources/  JobSource contract (implementations in Phase 1–2)
 packages/llm/      OpenRouter client: free-model fallback chains, JSON mode, Zod validation + one retry
@@ -14,7 +14,7 @@ runner/            CLI used by GitHub Actions and locally: `pnpm runner ping|mod
 templates/         resume.cls (fixed), cover letter template, example master resume
 supabase/          migrations (schema + RLS + storage), Edge Functions; functions-src/ = shared TS bundled into them
 prompts/           LLM prompts (score, tailor_cv, reviewer, grounding_audit, cover_letter); `pnpm gen:prompts` embeds them
-design/heroui/     notes on the HeroUI theme / Figma kit used by the web app
+design/shadcn/     notes on the shadcn/ui setup, tokens and app helpers used by the web app
 upstream/          git-ignored clones of the two MIT repos (reference only)
 ```
 

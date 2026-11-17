@@ -1,5 +1,4 @@
 import type { ReactElement } from "react";
-import { Button, Chip, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from "@heroui/react";
 import {
   ExternalLink,
   Flame,
@@ -15,6 +14,14 @@ import { LinkButton } from "./LinkButton";
 import { ScoreCircle, VerdictChip } from "./Score";
 import { TailorButton } from "./TailorButton";
 import { useIsDesktop } from "./useMediaQuery";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export interface JobActions {
   locked: boolean;
@@ -35,33 +42,20 @@ export function JobSummary({ data, locked }: { data: JobDetail; locked: boolean 
       <ScoreCircle score={job.overall} size="sm" />
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {score && <VerdictChip verdict={score.verdict} />}
-        <Chip
-          size="sm"
-          variant="dot"
-          color={locked ? "success" : "primary"}
-          className="border-small capitalize"
-        >
+        <Badge variant={locked ? "success" : "info"} className="capitalize">
           {job.status}
-        </Chip>
+        </Badge>
         {due !== null && due >= 0 && due <= 7 && (
-          <Chip
-            size="sm"
-            variant="flat"
-            color="danger"
-            startContent={<Flame size={12} className="ml-1" />}
-          >
+          <Badge variant="danger">
+            <Flame size={12} className="ml-1" />
             Closes in {due}d
-          </Chip>
+          </Badge>
         )}
         {job.guard_flag && (
-          <Chip
-            size="sm"
-            variant="flat"
-            color="warning"
-            startContent={<ShieldAlert size={12} className="ml-1" />}
-          >
+          <Badge variant="warning">
+            <ShieldAlert size={12} className="ml-1" />
             Guard flag
-          </Chip>
+          </Badge>
         )}
       </div>
     </div>
@@ -80,46 +74,30 @@ export function JobActionBar({ data, a }: { data: JobDetail; a: JobActions }) {
 
   if (desktop)
     return (
-      <div className="sticky top-0 z-20 -mx-8 mb-4 flex items-center gap-4 border-b border-divider bg-default-50/90 px-8 py-3 backdrop-blur-lg dark:bg-background/90">
+      <div className="sticky top-0 z-20 -mx-8 mb-4 flex items-center gap-4 border-b border-border bg-muted/60 px-8 py-3 backdrop-blur-lg dark:bg-background/90">
         <JobSummary data={data} locked={a.locked} />
         <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
           {!a.locked && (
-            <Button
-              color="primary"
-              className="font-medium"
-              startContent={<Send size={16} />}
-              onPress={a.onApply}
-            >
+            <Button className="font-medium" onClick={a.onApply}>
+              <Send size={16} />
               Mark as applied
             </Button>
           )}
           {!a.locked && <TailorButton jobId={job.id} size="md" />}
           {canShortlist && (
-            <Button
-              variant="flat"
-              color="primary"
-              startContent={<Star size={16} />}
-              onPress={a.onShortlist}
-            >
+            <Button variant="secondary" onClick={a.onShortlist}>
+              <Star size={16} />
               Shortlist
             </Button>
           )}
-          <Button
-            variant="flat"
-            isLoading={a.rescoring}
-            startContent={a.rescoring ? null : <RefreshCw size={16} />}
-            onPress={a.onRescore}
-          >
+          <Button variant="secondary" loading={a.rescoring} onClick={a.onRescore}>
+            {a.rescoring ? null : <RefreshCw size={16} />}
             {a.rescoring ? "Scoring…" : "Re-score"}
           </Button>
           {!a.manual && (
-            <LinkButton
-              href={job.url}
-              external
-              variant="light"
-              endContent={<ExternalLink size={16} />}
-            >
+            <LinkButton variant="ghost" href={job.url} external>
               Open posting
+              <ExternalLink size={16} />
             </LinkButton>
           )}
         </div>
@@ -137,51 +115,42 @@ export function JobActionBar({ data, a }: { data: JobDetail; a: JobActions }) {
       <div className="mb-3">
         <JobSummary data={data} locked={a.locked} />
       </div>
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-2 border-t border-divider bg-background/90 px-4 py-2 backdrop-blur-lg">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-2 border-t border-border bg-background/90 px-4 py-2 backdrop-blur-lg">
         {!a.locked && (
-          <Button
-            color="primary"
-            className="flex-1 font-medium"
-            startContent={<Send size={16} />}
-            onPress={a.onApply}
-          >
+          <Button className="flex-1 font-medium" onClick={a.onApply}>
+            <Send size={16} />
             Mark as applied
           </Button>
         )}
         {!a.locked && <TailorButton jobId={job.id} size="md" />}
         {a.locked && !a.manual && (
-          <LinkButton
-            href={job.url}
-            external
-            variant="flat"
-            className="flex-1"
-            endContent={<ExternalLink size={16} />}
-          >
+          <LinkButton variant="secondary" href={job.url} external className="flex-1">
             Open posting
+            <ExternalLink size={16} />
           </LinkButton>
         )}
-        <Dropdown placement="top-end">
-          <DropdownTrigger>
-            <Button isIconOnly variant="flat" aria-label="More actions" isLoading={a.rescoring}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="secondary" size="icon" aria-label="More actions" loading={a.rescoring}>
               <MoreHorizontal size={18} />
             </Button>
-          </DropdownTrigger>
-          <DropdownMenu
-            aria-label="More actions"
-            items={a.locked ? more.filter((m) => m.key !== "open") : more}
-            onAction={(k) => {
-              if (k === "shortlist") a.onShortlist();
-              else if (k === "rescore") a.onRescore();
-              else if (k === "open") window.open(job.url, "_blank", "noopener,noreferrer");
-            }}
-          >
-            {(m) => (
-              <DropdownItem key={m.key} startContent={m.icon}>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="end" aria-label="More actions">
+            {(a.locked ? more.filter((m) => m.key !== "open") : more).map((m) => (
+              <DropdownMenuItem
+                key={m.key}
+                onSelect={() => {
+                  if (m.key === "shortlist") a.onShortlist();
+                  else if (m.key === "rescore") a.onRescore();
+                  else if (m.key === "open") window.open(job.url, "_blank", "noopener,noreferrer");
+                }}
+              >
+                {m.icon}
                 {m.label}
-              </DropdownItem>
-            )}
-          </DropdownMenu>
-        </Dropdown>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </>
   );

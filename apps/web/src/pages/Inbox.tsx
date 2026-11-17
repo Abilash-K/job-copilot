@@ -1,5 +1,4 @@
-import { useState, type Key } from "react";
-import { Alert, Button, Chip, Tab, Tabs } from "@heroui/react";
+import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { LinkButton } from "@/components/LinkButton";
 import {
@@ -16,12 +15,15 @@ import {
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { JobList, JobRow } from "@/components/JobRow";
-import { PAGE_TABS } from "@/components/pageTabs";
+import { PageTabs } from "@/components/app/PageTabs";
 import { useRankedInbox } from "@/components/nav";
 import { ErrorNote, Loading } from "@/components/States";
 import { TRACKER_STATUSES, WAITING_STATUSES, type JobCardRow } from "@/lib/api";
 import { todayIso } from "@/lib/format";
 import { useCards, useSetStatus } from "@/lib/queries";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Notice } from "@/components/app/Notice";
 
 type TabKey = "ranked" | "waiting" | "out";
 
@@ -49,41 +51,29 @@ export function Inbox() {
   const tabTitle = (key: TabKey, label: string, count?: number) => (
     <div className="flex items-center gap-2">
       <span>{label}</span>
-      {count !== undefined && (
-        <Chip size="sm" variant="flat" color={tab === key ? "primary" : "default"}>
-          {count}
-        </Chip>
-      )}
+      {count !== undefined && <Badge variant={tab === key ? "info" : "secondary"}>{count}</Badge>}
     </div>
   );
 
   const triage = (job: JobCardRow) => (
     <>
       <Button
+        variant="secondary"
         size="sm"
-        color="primary"
-        variant="flat"
-        startContent={<Star size={14} />}
-        onPress={() => set.mutate({ id: job.id, status: "shortlisted" })}
+        onClick={() => set.mutate({ id: job.id, status: "shortlisted" })}
       >
+        <Star size={14} />
         Shortlist
       </Button>
       <Button
+        variant="ghost"
         size="sm"
-        variant="light"
-        startContent={<X size={14} />}
-        onPress={() => set.mutate({ id: job.id, status: "dismissed" })}
+        onClick={() => set.mutate({ id: job.id, status: "dismissed" })}
       >
+        <X size={14} />
         Dismiss
       </Button>
-      <LinkButton
-        size="sm"
-        variant="light"
-        isIconOnly
-        href={job.url}
-        external
-        aria-label="Open posting"
-      >
+      <LinkButton variant="ghost" size="icon-sm" href={job.url} external aria-label="Open posting">
         <ExternalLink size={15} />
       </LinkButton>
     </>
@@ -93,30 +83,29 @@ export function Inbox() {
     <>
       <PageHeader title="Inbox" description="New roles, ranked by fit against your resume." />
       {dueFollowUps > 0 && (
-        <Alert
+        <Notice
           className="mb-4"
-          color="warning"
-          variant="faded"
+          tone="warning"
           icon={<BellRing size={20} />}
           title={`${dueFollowUps} application${dueFollowUps > 1 ? "s" : ""} due a follow-up`}
-          endContent={
-            <RouterLink to="/tracker" className="shrink-0 text-small font-medium text-warning-700">
+          action={
+            <RouterLink to="/tracker" className="shrink-0 text-sm font-medium text-warning">
               Open Tracker
             </RouterLink>
           }
         />
       )}
-      <Tabs
-        aria-label="Inbox view"
-        {...PAGE_TABS}
-        classNames={{ ...PAGE_TABS.classNames, base: `${PAGE_TABS.classNames.base} mb-4` }}
-        selectedKey={tab}
-        onSelectionChange={(k: Key) => setTab(k as TabKey)}
-      >
-        <Tab key="ranked" title={tabTitle("ranked", "Ranked", ranked.data?.length)} />
-        <Tab key="waiting" title={tabTitle("waiting", "Waiting", waiting.data?.length)} />
-        <Tab key="out" title={tabTitle("out", "Filtered out", out.data?.length)} />
-      </Tabs>
+      <PageTabs
+        label="Inbox view"
+        className="mb-4"
+        value={tab}
+        onValueChange={(k) => setTab(k as TabKey)}
+        items={[
+          { value: "ranked", title: tabTitle("ranked", "Ranked", ranked.data?.length) },
+          { value: "waiting", title: tabTitle("waiting", "Waiting", waiting.data?.length) },
+          { value: "out", title: tabTitle("out", "Filtered out", out.data?.length) },
+        ]}
+      />
       {q.isLoading ? (
         <Loading />
       ) : q.error ? (
@@ -127,12 +116,8 @@ export function Inbox() {
           title={EMPTY[tab].title}
           action={
             tab === "ranked" && (
-              <LinkButton
-                href="/add"
-                color="primary"
-                variant="flat"
-                startContent={<Plus size={16} />}
-              >
+              <LinkButton variant="secondary" href="/add">
+                <Plus size={16} />
                 Add a job
               </LinkButton>
             )
@@ -161,7 +146,7 @@ export function Inbox() {
                 job={job}
                 from="/"
                 note={
-                  <p className="rounded-medium bg-default-100 px-3 py-1.5 text-small text-default-600">
+                  <p className="rounded-md bg-muted px-3 py-1.5 text-sm text-foreground/75">
                     <span className="font-medium text-foreground">
                       {job.skip_kind === "excluded" ? "Excluded: " : "Filtered: "}
                     </span>
@@ -170,13 +155,13 @@ export function Inbox() {
                 }
                 actions={
                   <Button
+                    variant="secondary"
                     size="sm"
-                    variant="flat"
-                    startContent={<RotateCcw size={14} />}
-                    onPress={() =>
+                    onClick={() =>
                       set.mutate({ id: job.id, status: job.overall === null ? "new" : "ranked" })
                     }
                   >
+                    <RotateCcw size={14} />
                     Restore
                   </Button>
                 }

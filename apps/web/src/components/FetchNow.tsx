@@ -2,10 +2,12 @@ import { createContext, useContext, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useMutation, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Tooltip } from "@heroui/react";
 import { CloudDownload } from "lucide-react";
 import { fetchNow, listRuns } from "@/lib/ops";
 import { ago } from "@/lib/format";
+import { cn } from "cn";
+import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/app/Tip";
 
 type FetchMutation = UseMutationResult<Awaited<ReturnType<typeof fetchNow>>, Error, void>;
 const FetchContext = createContext<FetchMutation | null>(null);
@@ -35,19 +37,22 @@ export function FetchNowIconButton({ placement = "right" }: { placement?: "right
   const { pathname } = useLocation();
   if (pathname.startsWith("/runs")) return null;
   return (
-    <Tooltip content={m.isSuccess ? "Fetch started — see Runs" : "Fetch now"} placement={placement}>
+    <Tip content={m.isSuccess ? "Fetch started — see Runs" : "Fetch now"} side={placement}>
       <Button
-        isIconOnly
-        variant="light"
-        radius="full"
+        variant="ghost"
+        size="icon"
         aria-label="Fetch now"
-        isLoading={m.isPending}
-        color={m.isSuccess ? "success" : m.isError ? "danger" : "default"}
-        onPress={() => m.mutate()}
+        loading={m.isPending}
+        onClick={() => m.mutate()}
+        className={cn(
+          "size-10 rounded-full",
+          m.isSuccess && "text-success hover:text-success",
+          m.isError && "text-destructive hover:text-destructive",
+        )}
       >
         <CloudDownload size={20} />
       </Button>
-    </Tooltip>
+    </Tip>
   );
 }
 
@@ -67,18 +72,20 @@ export function FetchNowSidebarButton() {
         : "No runs yet";
   return (
     <Button
-      variant="flat"
-      fullWidth
+      variant="secondary"
       aria-label="Fetch now"
-      isLoading={m.isPending}
-      color={m.isSuccess ? "success" : m.isError ? "danger" : "default"}
-      className="h-auto justify-start gap-3 px-3 py-2"
-      startContent={!m.isPending && <CloudDownload size={18} className="shrink-0" />}
-      onPress={() => m.mutate()}
+      loading={m.isPending}
+      className={cn(
+        "h-auto w-full justify-start gap-3 px-3 py-2",
+        m.isSuccess && "bg-success/10 text-success",
+        m.isError && "bg-destructive/10 text-destructive",
+      )}
+      onClick={() => m.mutate()}
     >
+      {!m.isPending && <CloudDownload size={18} className="shrink-0" />}
       <span className="flex min-w-0 flex-col items-start">
-        <span className="text-small font-medium">Fetch now</span>
-        <span aria-hidden className="truncate text-tiny opacity-70">
+        <span className="text-sm font-medium">Fetch now</span>
+        <span aria-hidden className="truncate text-xs opacity-70">
           {note}
         </span>
       </span>
@@ -89,12 +96,8 @@ export function FetchNowSidebarButton() {
 export function FetchNowButton() {
   const m = useFetchNow();
   return (
-    <Button
-      color="primary"
-      startContent={!m.isPending && <CloudDownload size={18} />}
-      isLoading={m.isPending}
-      onPress={() => m.mutate()}
-    >
+    <Button loading={m.isPending} onClick={() => m.mutate()}>
+      {!m.isPending && <CloudDownload size={18} />}
       Fetch now
     </Button>
   );

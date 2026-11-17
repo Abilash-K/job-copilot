@@ -1,29 +1,10 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Alert,
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  Checkbox,
-  Chip,
-  Input,
-  Select,
-  SelectItem,
-  Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-  Textarea,
-  Tooltip,
-} from "@heroui/react";
 import { Plus, ScanSearch, Trash2, TriangleAlert } from "lucide-react";
 import seed from "../../../../packages/sources/src/watchlist/seed-proposal.json";
 import { parseImportList } from "../../../../packages/sources/src/watchlist/bulk";
+import { LabeledCheckbox, LabeledSwitch } from "@/components/app/Toggles";
+import { SelectField, TextAreaField, TextField } from "@/components/app/Field";
 import { PageHeader } from "@/components/PageHeader";
 import { SettingsNav } from "@/components/SettingsNav";
 import { ErrorNote, Loading } from "@/components/States";
@@ -37,6 +18,19 @@ import {
   type DetectedRow,
   type WatchRow,
 } from "@/lib/ops";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Notice } from "@/components/app/Notice";
+import { Tip } from "@/components/app/Tip";
 
 const ATS: WatchRow["ats"][] = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"];
 type Seed = {
@@ -140,60 +134,69 @@ export function Watchlist() {
         ) : q.error ? (
           <ErrorNote error={q.error} onRetry={() => void q.refetch()} />
         ) : (
-          <Card shadow="sm">
-            <CardHeader className="px-5 pt-5 pb-0 md:px-6">
-              <h2 className="text-medium font-semibold">
+          <Card className="gap-0 py-0">
+            <CardHeader className="flex items-center p-3 px-5 pt-5 pb-0 md:px-6">
+              <h2 className="text-base font-semibold">
                 Watching {q.data!.length} {q.data!.length === 1 ? "company" : "companies"}
               </h2>
             </CardHeader>
-            <CardBody className="px-2 pb-4 md:px-4">
-              <Table removeWrapper aria-label="Watchlist" classNames={{ base: "overflow-x-auto" }}>
+            <CardContent className="flex flex-col p-3 px-2 pb-4 md:px-4">
+              <Table aria-label="Watchlist">
                 <TableHeader>
-                  <TableColumn>Company</TableColumn>
-                  <TableColumn>Feed</TableColumn>
-                  <TableColumn>Last poll</TableColumn>
-                  <TableColumn>On</TableColumn>
-                  <TableColumn> </TableColumn>
+                  <TableRow>
+                    <TableHead>Company</TableHead>
+                    <TableHead>Feed</TableHead>
+                    <TableHead>Last poll</TableHead>
+                    <TableHead>On</TableHead>
+                    <TableHead>
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  </TableRow>
                 </TableHeader>
-                <TableBody emptyContent="Nothing yet — pick suggestions below or add a company.">
+                <TableBody>
+                  {q.data!.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                        Nothing yet — pick suggestions below or add a company.
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {q.data!.map((w) => (
                     <TableRow key={w.id}>
-                      <TableCell className="font-medium">{w.company}</TableCell>
+                      <TableHead scope="row" className="font-medium">
+                        {w.company}
+                      </TableHead>
                       <TableCell>
-                        <Chip size="sm" variant="flat">
-                          {w.ats}
-                        </Chip>{" "}
-                        <span className="text-tiny text-default-500">{w.board_slug}</span>
+                        <Badge variant="secondary">{w.ats}</Badge>{" "}
+                        <span className="text-xs text-muted-foreground">{w.board_slug}</span>
                       </TableCell>
                       <TableCell>
                         {w.last_error ? (
-                          <Tooltip content={w.last_error} className="max-w-sm">
-                            <span className="text-tiny text-danger">
+                          <Tip content={w.last_error} className="max-w-sm">
+                            <span className="text-xs text-destructive">
                               error {ago(w.last_polled)}
                             </span>
-                          </Tooltip>
+                          </Tip>
                         ) : (
-                          <span className="text-tiny text-default-500">
+                          <span className="text-xs text-muted-foreground">
                             {w.last_polled ? ago(w.last_polled) : "not yet"}
                           </span>
                         )}
                       </TableCell>
                       <TableCell>
-                        <Switch
-                          size="sm"
+                        <LabeledSwitch
                           aria-label={`Poll ${w.company}`}
-                          isSelected={w.enabled}
-                          onValueChange={(v) => toggle.mutate({ id: w.id, enabled: v })}
+                          checked={w.enabled}
+                          onCheckedChange={(v) => toggle.mutate({ id: w.id, enabled: v })}
                         />
                       </TableCell>
                       <TableCell>
                         <Button
-                          isIconOnly
-                          size="sm"
-                          variant="light"
-                          color="danger"
+                          variant="ghost"
+                          size="icon-sm"
                           aria-label={`Remove ${w.company}`}
-                          onPress={() => remove.mutate(w.id)}
+                          onClick={() => remove.mutate(w.id)}
+                          className="text-destructive hover:text-destructive"
                         >
                           <Trash2 size={16} />
                         </Button>
@@ -202,27 +205,27 @@ export function Watchlist() {
                   ))}
                 </TableBody>
               </Table>
-            </CardBody>
+            </CardContent>
           </Card>
         )}
 
         {suggestions.length > 0 && (
-          <Card shadow="sm">
-            <CardHeader className="flex-col items-start gap-1 px-5 pt-5 pb-0 md:px-6">
-              <h2 className="text-medium font-semibold">
+          <Card className="gap-0 py-0">
+            <CardHeader className="flex items-center p-3 flex-col items-start gap-1 px-5 pt-5 pb-0 md:px-6">
+              <h2 className="text-base font-semibold">
                 Suggested companies ({suggestions.length})
               </h2>
-              <p className="text-small text-default-500">
+              <p className="text-sm text-muted-foreground">
                 Chennai / India-remote employers whose feeds were verified live. Tick the ones you
                 want, then add them.
               </p>
             </CardHeader>
-            <CardBody className="gap-2 px-5 pb-5 md:px-6">
+            <CardContent className="flex flex-col p-3 gap-2 px-5 pb-5 md:px-6">
               <div className="flex gap-2">
                 <Button
+                  variant="secondary"
                   size="sm"
-                  variant="flat"
-                  onPress={() =>
+                  onClick={() =>
                     setPicked(
                       new Set(
                         suggestions.filter((s) => !robotsWarning(s.ats)).map((s) => s.boardSlug),
@@ -232,19 +235,19 @@ export function Watchlist() {
                 >
                   Select all
                 </Button>
-                <Button size="sm" variant="light" onPress={() => setPicked(new Set())}>
+                <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}>
                   Clear
                 </Button>
               </div>
               {suggestions.map((s) => (
                 <div
                   key={s.boardSlug}
-                  className="flex items-start gap-3 rounded-medium p-2 hover:bg-default-100"
+                  className="flex items-start gap-3 rounded-md p-2 hover:bg-muted"
                 >
-                  <Checkbox
+                  <LabeledCheckbox
                     aria-label={`Add ${s.company}`}
-                    isSelected={picked.has(s.boardSlug)}
-                    onValueChange={(v) =>
+                    checked={picked.has(s.boardSlug)}
+                    onCheckedChange={(v) =>
                       setPicked((p) => {
                         const n = new Set(p);
                         if (v) n.add(s.boardSlug);
@@ -254,17 +257,17 @@ export function Watchlist() {
                     }
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="text-small font-medium">
+                    <p className="text-sm font-medium">
                       {s.company}{" "}
-                      <Chip size="sm" variant="flat" className="ml-1">
+                      <Badge variant="secondary" className="ml-1">
                         {s.ats}
-                      </Chip>
-                      <span className="ml-2 text-tiny text-default-500">
+                      </Badge>
+                      <span className="ml-2 text-xs text-muted-foreground">
                         {s.openJobs} open · {s.matchingNow} BA-type now
                       </span>
                     </p>
                     {robotsWarning(s.ats) && (
-                      <p className="mt-1 flex items-center gap-1 text-tiny text-warning-600">
+                      <p className="mt-1 flex items-center gap-1 text-xs text-warning">
                         <TriangleAlert size={12} /> SmartRecruiters' robots.txt disallows crawlers
                         although the API is documented as public — your call.
                       </p>
@@ -273,36 +276,35 @@ export function Watchlist() {
                 </div>
               ))}
               <Button
-                color="primary"
                 className="self-start"
-                isDisabled={picked.size === 0}
-                isLoading={addSeeds.isPending}
-                onPress={() => addSeeds.mutate()}
+                disabled={picked.size === 0}
+                loading={addSeeds.isPending}
+                onClick={() => addSeeds.mutate()}
               >
                 Add {picked.size || ""} selected
               </Button>
               {addSeeds.error && (
-                <Alert
-                  color="danger"
+                <Notice
+                  tone="danger"
                   title="Couldn't add"
                   description={(addSeeds.error as Error).message}
                 />
               )}
-            </CardBody>
+            </CardContent>
           </Card>
         )}
 
         <BulkImport have={have} onAdded={refresh} />
 
-        <Card shadow="sm">
-          <CardHeader className="flex-col items-start gap-1 px-5 pt-5 pb-0 md:px-6">
-            <h2 className="text-medium font-semibold">Add a company</h2>
-            <p className="text-small text-default-500">
+        <Card className="gap-0 py-0">
+          <CardHeader className="flex items-center p-3 flex-col items-start gap-1 px-5 pt-5 pb-0 md:px-6">
+            <h2 className="text-base font-semibold">Add a company</h2>
+            <p className="text-sm text-muted-foreground">
               The board slug is the company part of its job-board URL, e.g. boards.greenhouse.io/
               <b>freshworks</b>. Workday sites aren't supported.
             </p>
           </CardHeader>
-          <CardBody className="gap-3 px-5 pb-5 md:px-6">
+          <CardContent className="flex flex-col p-3 gap-3 px-5 pb-5 md:px-6">
             <form
               className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
               onSubmit={(e) => {
@@ -310,7 +312,7 @@ export function Watchlist() {
                 detectOne.mutate();
               }}
             >
-              <Input
+              <TextField
                 label="Careers page URL (optional)"
                 placeholder="https://careers.example.com"
                 value={form.careers_url}
@@ -318,18 +320,18 @@ export function Watchlist() {
                 description="Detect ATS finds the job board and slug behind it."
               />
               <Button
+                variant="secondary"
                 type="submit"
-                variant="flat"
-                startContent={!detectOne.isPending && <ScanSearch size={16} />}
-                isLoading={detectOne.isPending}
-                isDisabled={!form.careers_url.trim()}
-                className="h-14 sm:mb-6"
+                loading={detectOne.isPending}
+                disabled={!form.careers_url.trim()}
+                className="sm:mb-[1.375rem]"
               >
+                {!detectOne.isPending && <ScanSearch size={16} />}
                 Detect ATS
               </Button>
             </form>
             {detectNote && (
-              <p className={`text-tiny ${detectNote.ok ? "text-success-600" : "text-danger"}`}>
+              <p className={`text-xs ${detectNote.ok ? "text-success" : "text-destructive"}`}>
                 {detectNote.text}
               </p>
             )}
@@ -340,45 +342,39 @@ export function Watchlist() {
                 add.mutate();
               }}
             >
-              <Input
+              <TextField
                 label="Company"
                 value={form.company}
                 onValueChange={(v) => setForm((f) => ({ ...f, company: v }))}
-                isRequired
+                required
               />
-              <Select
+              <SelectField
                 label="ATS"
-                selectedKeys={[form.ats]}
-                onSelectionChange={(k) =>
-                  setForm((f) => ({ ...f, ats: (Array.from(k)[0] as WatchRow["ats"]) ?? f.ats }))
-                }
-              >
-                {ATS.map((a) => (
-                  <SelectItem key={a}>{a}</SelectItem>
-                ))}
-              </Select>
-              <Input
+                value={form.ats}
+                onValueChange={(v) => setForm((f) => ({ ...f, ats: v as WatchRow["ats"] }))}
+                options={ATS}
+              />
+              <TextField
                 label="Board slug"
                 value={form.board_slug}
                 onValueChange={(v) => setForm((f) => ({ ...f, board_slug: v }))}
-                isRequired
+                required
               />
               <Button
+                size="icon"
                 type="submit"
-                color="primary"
-                isIconOnly
                 aria-label="Add company"
-                className="h-14 w-14 max-sm:w-full"
-                isLoading={add.isPending}
-                isDisabled={!form.company.trim() || !form.board_slug.trim()}
+                className="h-9 w-9 max-sm:w-full"
+                loading={add.isPending}
+                disabled={!form.company.trim() || !form.board_slug.trim()}
               >
                 <Plus size={18} />
               </Button>
             </form>
             {add.error && (
-              <p className="mt-2 text-tiny text-danger">{(add.error as Error).message}</p>
+              <p className="mt-2 text-xs text-destructive">{(add.error as Error).message}</p>
             )}
-          </CardBody>
+          </CardContent>
         </Card>
       </div>
     </>
@@ -435,37 +431,38 @@ function BulkImport({ have, onAdded }: { have: Set<string>; onAdded: () => void 
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
 
   return (
-    <Card shadow="sm">
-      <CardHeader className="flex-col items-start gap-1 px-5 pt-5 pb-0 md:px-6">
-        <h2 className="text-medium font-semibold">Bulk import</h2>
-        <p className="text-small text-default-500">
+    <Card className="gap-0 py-0">
+      <CardHeader className="flex items-center p-3 flex-col items-start gap-1 px-5 pt-5 pb-0 md:px-6">
+        <h2 className="text-base font-semibold">Bulk import</h2>
+        <p className="text-sm text-muted-foreground">
           Paste careers-page URLs, one per line (optionally “Company, URL”). Each one is checked
           against its public job feed before you add it.
         </p>
       </CardHeader>
-      <CardBody className="gap-3 px-5 pb-5 md:px-6">
-        <Textarea
-          aria-label="Careers URLs"
-          minRows={3}
+      <CardContent className="flex flex-col p-3 gap-3 px-5 pb-5 md:px-6">
+        <TextAreaField
+          rows={3}
           placeholder={"https://careers.freshworks.com\nZoho, https://www.zoho.com/careers"}
           value={text}
           onValueChange={setText}
-          classNames={{ input: "font-mono text-tiny" }}
           description={`${lines.length} URL${lines.length === 1 ? "" : "s"} (max 50)`}
+          label="Careers URLs"
+          hideLabel
+          textareaClassName="font-mono text-xs"
         />
         <Button
-          variant="flat"
+          variant="secondary"
           className="self-start"
-          startContent={!detect.isPending && <ScanSearch size={16} />}
-          isLoading={detect.isPending}
-          isDisabled={!lines.length}
-          onPress={() => detect.mutate()}
+          loading={detect.isPending}
+          disabled={!lines.length}
+          onClick={() => detect.mutate()}
         >
+          {!detect.isPending && <ScanSearch size={16} />}
           {detect.isPending ? `Checking ${done}/${lines.length}…` : "Detect all"}
         </Button>
         {detect.error && (
-          <Alert
-            color="danger"
+          <Notice
+            tone="danger"
             title="Detection failed"
             description={(detect.error as Error).message}
           />
@@ -475,41 +472,40 @@ function BulkImport({ have, onAdded }: { have: Set<string>; onAdded: () => void 
             {rows.map((r) => (
               <li
                 key={r.key}
-                className="flex flex-col gap-2 rounded-medium border border-divider p-3 sm:flex-row sm:items-center"
+                className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center"
               >
-                <Checkbox
+                <LabeledCheckbox
                   aria-label={`Add ${r.company}`}
-                  isSelected={r.picked && r.ok && !r.dup}
-                  isDisabled={!r.ok || r.dup}
-                  onValueChange={(v) => patch(r.key, { picked: v })}
+                  checked={r.picked && r.ok && !r.dup}
+                  disabled={!r.ok || r.dup}
+                  onCheckedChange={(v) => patch(r.key, { picked: v })}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-tiny text-default-500">{r.url}</p>
+                  <p className="truncate text-xs text-muted-foreground">{r.url}</p>
                   {r.ok ? (
-                    <p className="text-tiny">
-                      <Chip size="sm" variant="flat">
-                        {r.ats}
-                      </Chip>{" "}
-                      {r.boardSlug}
-                      {r.dup && <span className="ml-2 text-default-500">already watching</span>}
+                    <p className="text-xs">
+                      <Badge variant="secondary">{r.ats}</Badge> {r.boardSlug}
+                      {r.dup && (
+                        <span className="ml-2 text-muted-foreground">already watching</span>
+                      )}
                       {r.unconfirmed && (
-                        <span className="ml-2 text-warning-600">feed slow, not confirmed</span>
+                        <span className="ml-2 text-warning">feed slow, not confirmed</span>
                       )}
                       {robotsWarning(r.ats!) && (
-                        <span className="ml-2 text-warning-600">robots.txt disallows crawlers</span>
+                        <span className="ml-2 text-warning">robots.txt disallows crawlers</span>
                       )}
                     </p>
                   ) : (
-                    <p className="text-tiny text-danger">{r.error}</p>
+                    <p className="text-xs text-destructive">{r.error}</p>
                   )}
                 </div>
                 {r.ok && !r.dup && (
-                  <Input
-                    size="sm"
-                    aria-label="Company name"
+                  <TextField
                     className="sm:w-56"
                     value={r.company}
                     onValueChange={(v) => patch(r.key, { company: v })}
+                    label="Company name"
+                    hideLabel
                   />
                 )}
               </li>
@@ -518,19 +514,18 @@ function BulkImport({ have, onAdded }: { have: Set<string>; onAdded: () => void 
         )}
         {rows.length > 0 && (
           <Button
-            color="primary"
             className="self-start"
-            isDisabled={!picked || detect.isPending}
-            isLoading={add.isPending}
-            onPress={() => add.mutate()}
+            disabled={!picked || detect.isPending}
+            loading={add.isPending}
+            onClick={() => add.mutate()}
           >
             Add {picked || ""} selected
           </Button>
         )}
         {add.error && (
-          <Alert color="danger" title="Couldn't add" description={(add.error as Error).message} />
+          <Notice tone="danger" title="Couldn't add" description={(add.error as Error).message} />
         )}
-      </CardBody>
+      </CardContent>
     </Card>
   );
 }

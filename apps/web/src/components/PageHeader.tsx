@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@heroui/react";
 import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * One-row page header: optional back button, h1 (+ a short muted line), actions on the right.
@@ -31,19 +31,17 @@ export function PageHeader({
     <header
       className={`flex items-center gap-3 pt-4 pb-3 md:pt-6 md:pb-4 ${
         sticky
-          ? "sticky top-14 z-20 -mx-4 bg-default-50/90 px-4 backdrop-blur-lg md:top-0 md:-mx-8 md:px-8 dark:bg-background/90"
+          ? "sticky top-14 z-20 -mx-4 bg-muted/60 px-4 backdrop-blur-lg md:top-0 md:-mx-8 md:px-8 dark:bg-background/90"
           : ""
       }`}
     >
       {back !== undefined && (
         <Button
-          isIconOnly
-          variant="light"
-          radius="full"
-          size="sm"
+          variant="ghost"
+          size="icon-sm"
           aria-label="Back"
-          className="shrink-0"
-          onPress={goBack}
+          className="shrink-0 rounded-full"
+          onClick={goBack}
         >
           <ArrowLeft size={18} />
         </Button>
@@ -53,7 +51,7 @@ export function PageHeader({
           {title}
         </h1>
         {description && (
-          <div className="mt-0.5 truncate text-small text-default-500">{description}</div>
+          <div className="mt-0.5 truncate text-sm text-muted-foreground">{description}</div>
         )}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

@@ -1,28 +1,18 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
 import {
-  Alert,
-  Button,
-  DatePicker,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Select,
-  SelectItem,
-  Textarea,
-} from "@heroui/react";
-import { parseDate } from "@internationalized/date";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { SelectField, TextAreaField, TextField } from "@/components/app/Field";
+import { Notice } from "@/components/app/Notice";
 import { markApplied } from "@/lib/api";
 import { plusDaysIso, todayIso } from "@/lib/format";
-
-/**
- * HeroUI popovers use their own aria-hide helper, so the Modal's (react-aria) helper would mark a
- * Select/DatePicker popover opened inside it as aria-hidden. Marking the popover as a react-aria
- * "top layer" keeps it visible to assistive tech.
- */
-const IN_MODAL_POPOVER = { "data-react-aria-top-layer": "true" } as object;
 
 export const CHANNELS = [
   "Company site",
@@ -35,6 +25,7 @@ export const CHANNELS = [
   "Other",
 ];
 
+/** Mark as applied (spec 9): native date + select inputs so phones show their own pickers. */
 export function MarkAppliedDialog({
   jobId,
   open,
@@ -57,80 +48,65 @@ export function MarkAppliedDialog({
     },
   });
   return (
-    <Modal
-      isOpen={open}
-      onOpenChange={(o) => !o && onClose()}
-      placement="auto"
-      backdrop="blur"
-      scrollBehavior="inside"
-    >
-      <ModalContent>
-        <ModalHeader className="flex flex-col gap-0.5">
-          Mark as applied
-          <span className="text-small font-normal text-default-500">
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Mark as applied</DialogTitle>
+          <DialogDescription>
             It moves to the Tracker and leaves your Inbox for good.
-          </span>
-        </ModalHeader>
-        <ModalBody className="gap-4">
-          <DatePicker
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="mark-applied"
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            m.mutate();
+          }}
+        >
+          <TextField
+            type="date"
             label="Applied on"
-            labelPlacement="outside"
-            variant="bordered"
-            showMonthAndYearPickers
-            popoverProps={IN_MODAL_POPOVER}
-            value={parseDate(appliedAt)}
-            maxValue={parseDate(todayIso())}
-            onChange={(d) => {
+            value={appliedAt}
+            max={todayIso()}
+            required
+            onValueChange={(d) => {
               if (!d) return;
-              setAppliedAt(d.toString());
-              setFollowUpOn(plusDaysIso(d.toString(), 7));
+              setAppliedAt(d);
+              setFollowUpOn(plusDaysIso(d, 7));
             }}
           />
-          <Select
+          <SelectField
             label="Channel"
-            labelPlacement="outside"
-            variant="bordered"
-            disallowEmptySelection
-            popoverProps={IN_MODAL_POPOVER}
-            selectedKeys={[channel]}
-            onSelectionChange={(keys) => {
-              const k = Array.from(keys)[0];
-              if (k) setChannel(String(k));
-            }}
-          >
-            {CHANNELS.map((c) => (
-              <SelectItem key={c}>{c}</SelectItem>
-            ))}
-          </Select>
-          <DatePicker
-            label="Follow up on"
-            labelPlacement="outside"
-            variant="bordered"
-            description="Defaults to 7 days after applying"
-            popoverProps={IN_MODAL_POPOVER}
-            value={parseDate(followUpOn)}
-            onChange={(d) => d && setFollowUpOn(d.toString())}
+            value={channel}
+            onValueChange={setChannel}
+            options={CHANNELS}
           />
-          <Textarea
+          <TextField
+            type="date"
+            label="Follow up on"
+            description="Defaults to 7 days after applying"
+            value={followUpOn}
+            onValueChange={setFollowUpOn}
+          />
+          <TextAreaField
             label="Notes"
-            labelPlacement="outside"
-            variant="bordered"
-            minRows={3}
+            rows={3}
             value={notes}
             onValueChange={setNotes}
             placeholder="Referral name, recruiter, anything to remember"
           />
-          {m.error && <Alert color="danger" description={(m.error as Error).message} />}
-        </ModalBody>
-        <ModalFooter>
-          <Button variant="flat" onPress={onClose}>
+          {m.error && <Notice tone="danger" description={(m.error as Error).message} />}
+        </form>
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button color="primary" isLoading={m.isPending} onPress={() => m.mutate()}>
+          <Button type="submit" form="mark-applied" loading={m.isPending}>
             {m.isPending ? "Saving…" : "Save"}
           </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

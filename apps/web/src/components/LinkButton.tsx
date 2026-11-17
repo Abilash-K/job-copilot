@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
+import type { VariantProps } from "class-variance-authority";
 import { Link as RouterLink } from "react-router-dom";
-import { button, type ButtonVariantProps } from "@heroui/react";
+import { cn } from "cn";
+import { buttonVariants } from "@/components/ui/button";
 
-/**
- * A real link (role="link") styled as a HeroUI Button. HeroUI's `<Button as={Link}>` gives the
- * element role="button", which is wrong for navigation.
- */
+/** A real link (role="link") styled as a shadcn Button: navigation stays navigation. */
 export function LinkButton({
   href,
   external = false,
@@ -13,9 +12,10 @@ export function LinkButton({
   startContent,
   endContent,
   className,
+  variant,
+  size,
   "aria-label": ariaLabel,
-  ...variants
-}: ButtonVariantProps & {
+}: VariantProps<typeof buttonVariants> & {
   href: string;
   external?: boolean;
   children?: ReactNode;
@@ -24,7 +24,7 @@ export function LinkButton({
   className?: string;
   "aria-label"?: string;
 }) {
-  const cls = button({ ...variants, className });
+  const cls = cn(buttonVariants({ variant, size }), className);
   const content = (
     <>
       {startContent}

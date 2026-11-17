@@ -1,27 +1,32 @@
-import { useState, type Key } from "react";
+import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, CardBody, Chip, Select, SelectItem, Tab, Tabs } from "@heroui/react";
 import { BellRing, Check, Clock, Download, KanbanSquare } from "lucide-react";
 import { FunnelCard } from "@/components/FunnelCard";
 import { downloadCsv, logFollowUp, snoozeFollowUp, toCsv } from "@/lib/polish";
 import type { JobStatus } from "@jc/core/browser";
 import { PageHeader } from "@/components/PageHeader";
-import { PAGE_TABS } from "@/components/pageTabs";
+import { PageTabs } from "@/components/app/PageTabs";
+import { SelectField } from "@/components/app/Field";
+import { badgeVariant } from "@/components/app/tone";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorNote, Loading } from "@/components/States";
 import { TRACKER_STATUSES, type JobCardRow } from "@/lib/api";
 import { useCards, useSetStatus } from "@/lib/queries";
 import { daysSince, todayIso } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Notice } from "@/components/app/Notice";
 
 type Tone = "primary" | "secondary" | "success" | "danger" | "default";
 const COLUMNS: { status: JobStatus; label: string; tone: Tone; dot: string }[] = [
   { status: "applied", label: "Applied", tone: "primary", dot: "bg-primary" },
-  { status: "screening", label: "Screening", tone: "primary", dot: "bg-primary-300" },
-  { status: "interview", label: "Interview", tone: "secondary", dot: "bg-secondary" },
+  { status: "screening", label: "Screening", tone: "primary", dot: "bg-primary/60" },
+  { status: "interview", label: "Interview", tone: "secondary", dot: "bg-violet-500" },
   { status: "offer", label: "Offer", tone: "success", dot: "bg-success" },
-  { status: "rejected", label: "Rejected", tone: "danger", dot: "bg-danger" },
-  { status: "withdrawn", label: "Withdrawn", tone: "default", dot: "bg-default-400" },
+  { status: "rejected", label: "Rejected", tone: "danger", dot: "bg-destructive" },
+  { status: "withdrawn", label: "Withdrawn", tone: "default", dot: "bg-muted-foreground" },
 ];
 
 /** Due follow-up: record it (next reminder in 7 days), snooze, or stop reminding. */
@@ -40,38 +45,37 @@ function FollowUpActions({ job }: { job: JobCardRow }) {
     <div className="@container flex flex-col gap-1">
       <div className="flex flex-wrap gap-2">
         <Button
+          variant="secondary"
           size="sm"
-          color="warning"
-          variant="flat"
           className="min-h-11 basis-full sm:min-h-8 @[17rem]:flex-1 @[17rem]:basis-auto"
-          startContent={<Check size={14} />}
-          isLoading={m.isPending && m.variables === "done"}
-          onPress={() => m.mutate("done")}
+          loading={m.isPending && m.variables === "done"}
+          onClick={() => m.mutate("done")}
         >
+          <Check size={14} />
           Followed up
         </Button>
         <Button
+          variant="secondary"
           size="sm"
-          variant="flat"
           className="min-h-11 flex-1 sm:min-h-8 @[17rem]:flex-none"
           aria-label="Remind me in 2 days"
-          isLoading={m.isPending && m.variables === "snooze"}
-          onPress={() => m.mutate("snooze")}
+          loading={m.isPending && m.variables === "snooze"}
+          onClick={() => m.mutate("snooze")}
         >
           In 2 days
         </Button>
         <Button
+          variant="ghost"
           size="sm"
-          variant="light"
           className="min-h-11 flex-1 sm:min-h-8 @[17rem]:flex-none"
           aria-label="Stop reminding"
-          isLoading={m.isPending && m.variables === "stop"}
-          onPress={() => m.mutate("stop")}
+          loading={m.isPending && m.variables === "stop"}
+          onClick={() => m.mutate("stop")}
         >
           Stop
         </Button>
       </div>
-      {m.error && <p className="text-tiny text-danger">{(m.error as Error).message}</p>}
+      {m.error && <p className="text-xs text-destructive">{(m.error as Error).message}</p>}
     </div>
   );
 }
@@ -81,59 +85,50 @@ function TrackerCard({ job }: { job: JobCardRow }) {
   const due = job.follow_up_on && job.follow_up_on <= todayIso() && job.status === "applied";
   const days = daysSince(job.applied_at);
   return (
-    <Card shadow="sm" as="article">
-      <CardBody className="gap-3 p-4">
+    <Card className="gap-0 py-0">
+      <CardContent className="flex flex-col p-3 gap-3 p-4">
         <div className="min-w-0">
           <RouterLink
             to={`/jobs/${job.id}`}
             state={{ from: "/tracker" }}
-            className="line-clamp-2 text-small leading-snug font-semibold text-foreground hover:text-primary"
+            className="line-clamp-2 text-sm leading-snug font-semibold text-foreground hover:text-primary"
           >
             {job.title}
           </RouterLink>
-          <p className="mt-0.5 truncate text-tiny text-default-500">
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {job.company} · {job.channel ?? "—"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-tiny text-default-500">
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             <Clock size={12} />
             {days === null ? "?" : days === 0 ? "Applied today" : `${days}d since applied`}
           </span>
           {due && (
-            <Chip
-              size="sm"
-              variant="flat"
-              color="warning"
-              startContent={<BellRing size={12} className="ml-1" />}
-            >
+            <Badge variant="warning">
+              <BellRing size={12} className="ml-1" />
               Follow up
-            </Chip>
+            </Badge>
           )}
         </div>
         {due && <FollowUpActions job={job} />}
         {!due && job.status === "applied" && job.follow_up_on && (
-          <p className="text-tiny text-default-500">
+          <p className="text-xs text-muted-foreground">
             Follow up on {job.follow_up_on}
             {(job.follow_up_count ?? 0) > 0 && ` · ${job.follow_up_count} sent`}
           </p>
         )}
-        <Select
-          aria-label="Status"
+        <SelectField
+          label="Status"
+          hideLabel
           size="sm"
-          variant="flat"
-          disallowEmptySelection
-          selectedKeys={[job.status]}
-          onSelectionChange={(keys) => {
-            const k = Array.from(keys)[0];
-            if (k && k !== job.status) set.mutate({ id: job.id, status: k as JobStatus });
-          }}
-        >
-          {COLUMNS.map((c) => (
-            <SelectItem key={c.status}>{c.label}</SelectItem>
-          ))}
-        </Select>
-      </CardBody>
+          value={job.status}
+          onValueChange={(k) =>
+            k !== job.status && set.mutate({ id: job.id, status: k as JobStatus })
+          }
+          options={COLUMNS.map((c) => ({ value: c.status, label: c.label }))}
+        />
+      </CardContent>
     </Card>
   );
 }
@@ -156,10 +151,10 @@ export function Tracker() {
         actions={
           rows.length > 0 && (
             <Button
-              variant="flat"
-              startContent={<Download size={16} />}
-              onPress={() => downloadCsv(`applications-${todayIso()}.csv`, toCsv(rows))}
+              variant="secondary"
+              onClick={() => downloadCsv(`applications-${todayIso()}.csv`, toCsv(rows))}
             >
+              <Download size={16} />
               Export CSV
             </Button>
           )
@@ -177,10 +172,9 @@ export function Tracker() {
         <>
           <FunnelCard />
           {followUps > 0 && (
-            <Alert
+            <Notice
               className="mb-5"
-              color="warning"
-              variant="faded"
+              tone="warning"
               icon={<BellRing size={20} />}
               title={`${followUps} follow-up${followUps > 1 ? "s" : ""} due`}
               description="A short, polite check-in a week after applying keeps you on the recruiter's radar."
@@ -188,24 +182,20 @@ export function Tracker() {
           )}
           {/* Narrow screens: status tabs + list */}
           <div className="lg:hidden">
-            <Tabs
-              aria-label="Status"
-              {...PAGE_TABS}
-              classNames={{ ...PAGE_TABS.classNames, base: `${PAGE_TABS.classNames.base} mb-4` }}
-              selectedKey={filter}
-              onSelectionChange={(k: Key) => setFilter(k as JobStatus)}
-            >
-              {COLUMNS.map((c) => (
-                <Tab
-                  key={c.status}
-                  title={
-                    <span className="flex items-center gap-1.5">
-                      {c.label} <span className="text-tiny opacity-70">{count(c.status)}</span>
-                    </span>
-                  }
-                />
-              ))}
-            </Tabs>
+            <PageTabs
+              label="Status"
+              className="mb-4"
+              value={filter}
+              onValueChange={(k) => setFilter(k as JobStatus)}
+              items={COLUMNS.map((c) => ({
+                value: c.status,
+                title: (
+                  <span className="flex items-center gap-1.5">
+                    {c.label} <span className="text-xs opacity-70">{count(c.status)}</span>
+                  </span>
+                ),
+              }))}
+            />
             <div className="grid gap-3 sm:grid-cols-2">
               {rows
                 .filter((r) => r.status === filter)
@@ -220,14 +210,14 @@ export function Tracker() {
               <section
                 key={c.status}
                 aria-label={c.label}
-                className="flex min-h-32 min-w-0 flex-col gap-3 rounded-large bg-default-100 p-3 dark:bg-default-50"
+                className="flex min-h-32 min-w-0 flex-col gap-3 rounded-lg bg-muted p-3 dark:bg-muted/50"
               >
-                <h2 className="flex items-center gap-2 px-1 pt-1 text-small font-semibold text-foreground">
+                <h2 className="flex items-center gap-2 px-1 pt-1 text-sm font-semibold text-foreground">
                   <span className={`size-2 rounded-full ${c.dot}`} />
                   {c.label}
-                  <Chip size="sm" variant="flat" color={c.tone} className="ml-auto">
+                  <Badge variant={badgeVariant(c.tone)} className="ml-auto">
                     {count(c.status)}
-                  </Chip>
+                  </Badge>
                 </h2>
                 {rows
                   .filter((r) => r.status === c.status)
@@ -235,7 +225,7 @@ export function Tracker() {
                     <TrackerCard key={j.id} job={j} />
                   ))}
                 {count(c.status) === 0 && (
-                  <p className="px-1 py-4 text-center text-tiny text-default-400">None yet</p>
+                  <p className="px-1 py-4 text-center text-xs text-muted-foreground">None yet</p>
                 )}
               </section>
             ))}

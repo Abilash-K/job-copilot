@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Button, Tooltip } from "@heroui/react";
 import { Send, Star, Undo2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
@@ -9,6 +8,8 @@ import { TailorButton } from "@/components/TailorButton";
 import { ErrorNote, Loading } from "@/components/States";
 import { SHORTLIST_STATUSES } from "@/lib/api";
 import { useCards, useSetStatus } from "@/lib/queries";
+import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/app/Tip";
 
 export function Shortlist() {
   const q = useCards("shortlist", SHORTLIST_STATUSES);
@@ -36,26 +37,24 @@ export function Shortlist() {
                 <>
                   <TailorButton jobId={job.id} />
                   <Button
+                    variant="secondary"
                     size="sm"
-                    color="primary"
-                    variant="flat"
-                    startContent={<Send size={14} />}
                     aria-label="Mark as applied"
-                    onPress={() => setApplying(job.id)}
+                    onClick={() => setApplying(job.id)}
                   >
+                    <Send size={14} />
                     Applied
                   </Button>
-                  <Tooltip content="Back to Inbox">
+                  <Tip content="Back to Inbox">
                     <Button
-                      size="sm"
-                      variant="light"
-                      isIconOnly
+                      variant="ghost"
+                      size="icon-sm"
                       aria-label="Back to Inbox"
-                      onPress={() => set.mutate({ id: job.id, status: "ranked" })}
+                      onClick={() => set.mutate({ id: job.id, status: "ranked" })}
                     >
                       <Undo2 size={15} />
                     </Button>
-                  </Tooltip>
+                  </Tip>
                 </>
               }
             />

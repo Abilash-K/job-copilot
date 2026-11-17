@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Alert, Skeleton } from "@heroui/react";
 import { SearchX, ShieldAlert } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { LinkButton } from "@/components/LinkButton";
@@ -12,6 +11,8 @@ import { ErrorNote } from "@/components/States";
 import type { FromState } from "@/components/nav";
 import { rescore } from "@/lib/api";
 import { useJob, useSetStatus } from "@/lib/queries";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Notice } from "@/components/app/Notice";
 
 export function JobDetail() {
   const { id = "" } = useParams();
@@ -36,8 +37,8 @@ export function JobDetail() {
       <>
         <PageHeader title="Job" back={parent} />
         <div className="grid gap-4">
-          <Skeleton className="h-14 rounded-large" />
-          <Skeleton className="h-64 rounded-large" />
+          <Skeleton className="h-14 rounded-lg" />
+          <Skeleton className="h-64 rounded-lg" />
         </div>
       </>
     );
@@ -50,7 +51,7 @@ export function JobDetail() {
           icon={SearchX}
           title="Job not found"
           action={
-            <LinkButton href={parent} color="primary" variant="flat">
+            <LinkButton variant="secondary" href={parent}>
               Back
             </LinkButton>
           }
@@ -71,39 +72,36 @@ export function JobDetail() {
 
   const notices = [
     loc.state?.added === "merged" && (
-      <Alert
+      <Notice
         key="merged"
-        color="primary"
-        variant="faded"
+        tone="info"
         description="This job was already in your list — the new link was added as another sighting."
       />
     ),
     scoreNote && scoreNote.outcome !== "scored" && scoreNote.outcome !== "cached" && (
-      <Alert
+      <Notice
         key="score"
-        color="warning"
-        variant="faded"
+        tone="warning"
         title="Not scored yet"
         description={`${scoreNote.reason ?? scoreNote.error ?? scoreNote.outcome}. It's in Inbox → Waiting; use Re-score to try again.`}
       />
     ),
     job.guard_flag && (
-      <Alert
+      <Notice
         key="guard"
-        color="warning"
-        variant="faded"
+        tone="warning"
         icon={<ShieldAlert size={20} />}
         title="Posting guard"
         description={`${job.guard_flag}. Hidden text was removed before scoring; read the original posting carefully.`}
       />
     ),
     job.status === "skipped" && job.status_reason && (
-      <Alert key="skipped" color="danger" variant="faded" description={job.status_reason} />
+      <Notice key="skipped" tone="danger" description={job.status_reason} />
     ),
     re.data && re.data.outcome !== "scored" && (
-      <Alert key="re" color="warning" description={re.data.reason ?? re.data.outcome} />
+      <Notice key="re" tone="warning" description={re.data.reason ?? re.data.outcome} />
     ),
-    re.error && <Alert key="re-err" color="danger" description={(re.error as Error).message} />,
+    re.error && <Notice key="re-err" tone="danger" description={(re.error as Error).message} />,
   ].filter(Boolean);
 
   return (
