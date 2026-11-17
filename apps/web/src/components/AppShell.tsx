@@ -24,14 +24,31 @@ import {
   PanelLeftOpen,
   Plus,
   Settings,
+  Smartphone,
   Sun,
+  WifiOff,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { useInstall, useOnline } from "@/lib/pwa";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { supabase } from "@/lib/supabase";
 import { FetchNowIconButton, FetchNowProvider, FetchNowSidebarButton } from "./FetchNow";
 import { LinkButton } from "./LinkButton";
 import { isActive, NAV_ITEMS, useNavCounts, type FromState } from "./nav";
 import { useTheme } from "./theme";
+
+function OfflineBanner() {
+  const online = useOnline();
+  if (online) return null;
+  return (
+    <div
+      role="status"
+      className="sticky top-2 z-30 mx-auto mt-3 flex w-fit items-center gap-2 rounded-full bg-warning-100 px-4 py-2 text-small text-warning-800 shadow-sm"
+    >
+      <WifiOff size={16} /> You're offline. Changes will fail until you reconnect.
+    </div>
+  );
+}
 
 function BrandMark() {
   return <img src="/icon.svg" alt="" className="size-8 rounded-medium" />;
@@ -47,6 +64,7 @@ function UserMenu({
   const { session } = useAuth();
   const { theme, setTheme } = useTheme();
   const email = session?.user.email ?? "";
+  const install = useInstall();
   const avatar = <Avatar size="sm" name={email.slice(0, 1).toUpperCase()} color="primary" />;
   return (
     <Dropdown placement={placement}>
@@ -88,6 +106,15 @@ function UserMenu({
           >
             {theme === "dark" ? "Light mode" : "Dark mode"}
           </DropdownItem>
+          {install.mode === "prompt" ? (
+            <DropdownItem
+              key="install"
+              startContent={<Smartphone size={16} />}
+              onPress={() => void install.install()}
+            >
+              Install app
+            </DropdownItem>
+          ) : null}
         </DropdownSection>
         <DropdownSection>
           <DropdownItem
@@ -369,7 +396,10 @@ export function AppShell() {
           </Navbar>
 
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12">
-            <Outlet />
+            <OfflineBanner />
+            <ErrorBoundary resetKey={location.pathname}>
+              <Outlet />
+            </ErrorBoundary>
           </main>
         </div>
 

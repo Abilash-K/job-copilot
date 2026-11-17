@@ -10,6 +10,7 @@ export function SectionCard({
   children,
   className = "",
   bodyClassName = "",
+  id,
 }: {
   title: ReactNode;
   icon?: ReactNode;
@@ -18,9 +19,11 @@ export function SectionCard({
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
+  /** Anchor for deep links (e.g. /settings/search#plan). */
+  id?: string;
 }) {
   return (
-    <Card shadow="sm" className={className}>
+    <Card shadow="sm" className={`scroll-mt-20 ${className}`} id={id}>
       <CardHeader className="items-start gap-3 px-4 pt-4 pb-0 md:px-5 md:pt-5">
         {icon && <span className="mt-0.5 shrink-0 text-default-500">{icon}</span>}
         <div className="min-w-0 flex-1">

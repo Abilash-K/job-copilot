@@ -138,7 +138,7 @@ export function Watchlist() {
         {q.isLoading ? (
           <Loading />
         ) : q.error ? (
-          <ErrorNote error={q.error} />
+          <ErrorNote error={q.error} onRetry={() => void q.refetch()} />
         ) : (
           <Card shadow="sm">
             <CardHeader className="px-5 pt-5 pb-0 md:px-6">

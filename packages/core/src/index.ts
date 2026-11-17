@@ -15,3 +15,4 @@ export * from "./ingest.js";
 export * from "./rank.js";
 export * from "./settings.js";
 export * from "./tailor/index.js";
+export * from "./funnel.js";

@@ -418,7 +418,7 @@ export function TailoredPanel({
   const { docs, run, active } = useTailor(jobId);
   const start = useMutation({ mutationFn: () => startTailor([jobId]) });
   if (docs.isLoading) return <Loading rows={2} />;
-  if (docs.error) return <ErrorNote error={docs.error} />;
+  if (docs.error) return <ErrorNote error={docs.error} onRetry={() => void docs.refetch()} />;
   const { cv, cover } = docs.data ?? { cv: null, cover: null };
   const fileTitle = title.replace(/[\\/:*?"<>|]+/g, " ").slice(0, 80);
 

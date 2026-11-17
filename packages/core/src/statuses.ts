@@ -5,6 +5,7 @@ export const JOB_STATUSES = [
   "shortlisted",
   "tailored",
   "applied",
+  "screening",
   "interview",
   "offer",
   "rejected",
@@ -18,6 +19,7 @@ export type JobStatus = (typeof JOB_STATUSES)[number];
 /** Section 6.3: once in one of these, a job never shows as new again. */
 export const LOCKED_STATUSES: readonly JobStatus[] = [
   "applied",
+  "screening",
   "interview",
   "offer",
   "rejected",

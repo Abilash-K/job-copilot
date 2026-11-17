@@ -94,7 +94,7 @@ export function SearchSettings() {
       <>
         <PageHeader title="Settings" />
         <SettingsNav />
-        <ErrorNote error={q.error} />
+        <ErrorNote error={q.error} onRetry={() => void q.refetch()} />
       </>
     );
 
@@ -417,6 +417,36 @@ export function SearchSettings() {
               </div>
             );
           })}
+        </Section>
+
+        <Section
+          id="plan"
+          title="30-day plan"
+          description="Weekly targets the Tracker funnel compares against (applications → screens → interviews)."
+        >
+          <div className="grid gap-4 sm:grid-cols-3">
+            {(
+              [
+                ["weeklyApplications", "Applications / week"],
+                ["weeklyScreens", "Screens / week"],
+                ["weeklyInterviews", "Interviews / week"],
+              ] as const
+            ).map(([k, label]) => (
+              <Input
+                key={k}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                label={label}
+                value={String(s.plan[k])}
+                onValueChange={(v) =>
+                  set((d) => {
+                    d.plan[k] = Math.max(0, Math.round(num(v, d.plan[k])));
+                  })
+                }
+              />
+            ))}
+          </div>
         </Section>
 
         <Section

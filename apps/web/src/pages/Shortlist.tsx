@@ -20,7 +20,7 @@ export function Shortlist() {
       {q.isLoading ? (
         <Loading />
       ) : q.error ? (
-        <ErrorNote error={q.error} />
+        <ErrorNote error={q.error} onRetry={() => void q.refetch()} />
       ) : !q.data?.length ? (
         <EmptyState icon={Star} title="Nothing shortlisted">
           Jobs you shortlist from the Inbox show up here, ready to tailor.

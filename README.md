@@ -72,6 +72,19 @@ the app's **Tailor** button through `dispatch-run`) or locally with `pnpm runner
   mapping is flagged `schema_mismatch` with a "swap the actor" link. Every source runs in isolation: one throwing,
   misconfigured or out of budget never stops the others (`runner/src/orchestrate.test.ts`).
 
+**Polish** (Phase 5): apply `supabase/migrations/20261119000000_phase5.sql` (`supabase db push`).
+
+- **Follow-ups:** Mark as Applied defaults the reminder to +7 days. Due follow-ups show in the Inbox, the Tracker
+  (badge + banner) and on the card: _Followed up_ (next reminder in 7 days), _In 2 days_, _Stop_.
+- **Screening** stage between Applied and Interview; every funnel move is recorded in `status_events`.
+- **Weekly funnel** (Tracker): applications → screens → interviews this week vs the 30-day plan targets
+  (Settings → Search & sources → 30-day plan), plus the last 4 weeks. Weeks start Monday, IST.
+- **Export CSV** on the Tracker (formula-safe, UTF-8 BOM for Excel).
+- **Install:** Settings shows _Install Job Copilot_ (Android/desktop) or _Share → Add to Home Screen_ (iPhone);
+  also in the account menu.
+- **Empty and error states:** Retry on every failed load, "can't reach the server" when offline, an offline
+  banner, "Job not found" for stale links, and a crash boundary that keeps the shell usable.
+
 **OpenRouter**: set `OPENROUTER_API_KEY`, then `pnpm runner models` to list current `:free` models, choose some, set `MODEL_TRIAGE` (and `_TAILOR`, `_REVIEW`), then `pnpm llm:ping`.
 
 **Deploy the frontend** (static): Cloudflare Pages or Vercel, root `apps/web`, build `pnpm build`, output `apps/web/dist`. SPA fallbacks (`_redirects`, `vercel.json`) are included.

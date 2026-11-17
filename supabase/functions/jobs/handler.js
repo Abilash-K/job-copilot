@@ -4073,6 +4073,7 @@ function overallScore(s, w = DEFAULT_WEIGHTS) {
 // packages/core/src/statuses.ts
 var LOCKED_STATUSES = [
   "applied",
+  "screening",
   "interview",
   "offer",
   "rejected",
@@ -5556,6 +5557,15 @@ var AppSettingsSchema = FiltersSchema.extend({
       linkedin: ApifySiteSchema.default(APIFY_LINKEDIN_RECOMMENDED)
     }).default({})
   }).default({}),
+  /**
+   * The owner's 30-day plan, as weekly targets for the Tracker funnel (Phase 5). Defaults are a
+   * starting point, not from the spec: edit them in Settings → Search & sources.
+   */
+  plan: external_exports.object({
+    weeklyApplications: external_exports.number().int().min(0).max(200).default(15),
+    weeklyScreens: external_exports.number().int().min(0).max(100).default(3),
+    weeklyInterviews: external_exports.number().int().min(0).max(50).default(1)
+  }).default({}),
   dailyLlmRequests: external_exports.number().int().min(1).max(1e3).default(45),
   llmBatchSize: external_exports.number().int().min(1).max(10).default(5)
 });
@@ -5597,6 +5607,9 @@ var CoverSchema = external_exports.object({
   closing: str2.default("Sincerely,"),
   claims: external_exports.array(external_exports.object({ sentence: external_exports.string(), source_fact: str2.default("") })).catch([]).default([])
 });
+
+// packages/core/src/funnel.ts
+var IST_MS = 5.5 * 36e5;
 
 // packages/llm/src/openrouter.ts
 var OPENROUTER_BASE = "https://openrouter.ai/api/v1";

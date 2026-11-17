@@ -70,6 +70,17 @@ export const AppSettingsSchema = FiltersSchema.extend({
         .default({}),
     })
     .default({}),
+  /**
+   * The owner's 30-day plan, as weekly targets for the Tracker funnel (Phase 5). Defaults are a
+   * starting point, not from the spec: edit them in Settings → Search & sources.
+   */
+  plan: z
+    .object({
+      weeklyApplications: z.number().int().min(0).max(200).default(15),
+      weeklyScreens: z.number().int().min(0).max(100).default(3),
+      weeklyInterviews: z.number().int().min(0).max(50).default(1),
+    })
+    .default({}),
   dailyLlmRequests: z.number().int().min(1).max(1000).default(45),
   llmBatchSize: z.number().int().min(1).max(10).default(5),
 });

@@ -1,7 +1,10 @@
 import { useState, type Key } from "react";
 import { Link as RouterLink } from "react-router-dom";
-import { Alert, Card, CardBody, Chip, Select, SelectItem, Tab, Tabs } from "@heroui/react";
-import { BellRing, Clock, KanbanSquare } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Alert, Button, Card, CardBody, Chip, Select, SelectItem, Tab, Tabs } from "@heroui/react";
+import { BellRing, Check, Clock, Download, KanbanSquare } from "lucide-react";
+import { FunnelCard } from "@/components/FunnelCard";
+import { downloadCsv, logFollowUp, snoozeFollowUp, toCsv } from "@/lib/polish";
 import type { JobStatus } from "@jc/core/browser";
 import { PageHeader } from "@/components/PageHeader";
 import { PAGE_TABS } from "@/components/pageTabs";
@@ -14,11 +17,64 @@ import { daysSince, todayIso } from "@/lib/format";
 type Tone = "primary" | "secondary" | "success" | "danger" | "default";
 const COLUMNS: { status: JobStatus; label: string; tone: Tone; dot: string }[] = [
   { status: "applied", label: "Applied", tone: "primary", dot: "bg-primary" },
+  { status: "screening", label: "Screening", tone: "primary", dot: "bg-primary-300" },
   { status: "interview", label: "Interview", tone: "secondary", dot: "bg-secondary" },
   { status: "offer", label: "Offer", tone: "success", dot: "bg-success" },
   { status: "rejected", label: "Rejected", tone: "danger", dot: "bg-danger" },
   { status: "withdrawn", label: "Withdrawn", tone: "default", dot: "bg-default-400" },
 ];
+
+/** Due follow-up: record it (next reminder in 7 days), snooze, or stop reminding. */
+function FollowUpActions({ job }: { job: JobCardRow }) {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: (a: "done" | "snooze" | "stop") =>
+      a === "done"
+        ? logFollowUp(job.id, 7)
+        : a === "stop"
+          ? logFollowUp(job.id, null)
+          : snoozeFollowUp(job.id, 2),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["cards"] }),
+  });
+  return (
+    <div className="@container flex flex-col gap-1">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          color="warning"
+          variant="flat"
+          className="min-h-11 basis-full sm:min-h-8 @[17rem]:flex-1 @[17rem]:basis-auto"
+          startContent={<Check size={14} />}
+          isLoading={m.isPending && m.variables === "done"}
+          onPress={() => m.mutate("done")}
+        >
+          Followed up
+        </Button>
+        <Button
+          size="sm"
+          variant="flat"
+          className="min-h-11 flex-1 sm:min-h-8 @[17rem]:flex-none"
+          aria-label="Remind me in 2 days"
+          isLoading={m.isPending && m.variables === "snooze"}
+          onPress={() => m.mutate("snooze")}
+        >
+          In 2 days
+        </Button>
+        <Button
+          size="sm"
+          variant="light"
+          className="min-h-11 flex-1 sm:min-h-8 @[17rem]:flex-none"
+          aria-label="Stop reminding"
+          isLoading={m.isPending && m.variables === "stop"}
+          onPress={() => m.mutate("stop")}
+        >
+          Stop
+        </Button>
+      </div>
+      {m.error && <p className="text-tiny text-danger">{(m.error as Error).message}</p>}
+    </div>
+  );
+}
 
 function TrackerCard({ job }: { job: JobCardRow }) {
   const set = useSetStatus();
@@ -55,6 +111,13 @@ function TrackerCard({ job }: { job: JobCardRow }) {
             </Chip>
           )}
         </div>
+        {due && <FollowUpActions job={job} />}
+        {!due && job.status === "applied" && job.follow_up_on && (
+          <p className="text-tiny text-default-500">
+            Follow up on {job.follow_up_on}
+            {(job.follow_up_count ?? 0) > 0 && ` · ${job.follow_up_count} sent`}
+          </p>
+        )}
         <Select
           aria-label="Status"
           size="sm"
@@ -87,24 +150,40 @@ export function Tracker() {
   const count = (s: JobStatus) => rows.filter((r) => r.status === s).length;
   return (
     <>
-      <PageHeader title="Tracker" description="Every application, from sent to signed." />
+      <PageHeader
+        title="Tracker"
+        description="Every application, from sent to signed."
+        actions={
+          rows.length > 0 && (
+            <Button
+              variant="flat"
+              startContent={<Download size={16} />}
+              onPress={() => downloadCsv(`applications-${todayIso()}.csv`, toCsv(rows))}
+            >
+              Export CSV
+            </Button>
+          )
+        }
+      />
       {q.isLoading ? (
         <Loading />
       ) : q.error ? (
-        <ErrorNote error={q.error} />
+        <ErrorNote error={q.error} onRetry={() => void q.refetch()} />
       ) : !rows.length ? (
         <EmptyState icon={KanbanSquare} title="No applications yet">
           Mark a job as Applied and it is tracked here.
         </EmptyState>
       ) : (
         <>
+          <FunnelCard />
           {followUps > 0 && (
             <Alert
               className="mb-5"
               color="warning"
               variant="faded"
               icon={<BellRing size={20} />}
-              title={`${followUps} follow-up${followUps > 1 ? "s" : ""} due today`}
+              title={`${followUps} follow-up${followUps > 1 ? "s" : ""} due`}
+              description="A short, polite check-in a week after applying keeps you on the recruiter's radar."
             />
           )}
           {/* Narrow screens: status tabs + list */}
@@ -136,7 +215,7 @@ export function Tracker() {
             </div>
           </div>
           {/* Wide screens: kanban */}
-          <div className="hidden items-start gap-3 lg:grid lg:grid-cols-5">
+          <div className="hidden auto-cols-[minmax(13.5rem,1fr)] grid-flow-col items-start gap-3 overflow-x-auto pb-2 lg:grid">
             {COLUMNS.map((c) => (
               <section
                 key={c.status}

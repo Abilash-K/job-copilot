@@ -8,7 +8,15 @@ import { AuthProvider } from "./lib/auth";
 import { ThemeProvider } from "./components/theme";
 import "./index.css";
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      // Retry transient failures twice; a missing job is final, so show "not found" at once.
+      retry: (n, e) => (e as { code?: string }).code !== "not_found" && n < 2,
+    },
+  },
+});
 
 /** HeroUI links/buttons with `href` navigate through React Router (client-side). */
 function UIProvider({ children }: { children: ReactNode }) {
