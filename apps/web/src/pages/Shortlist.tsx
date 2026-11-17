@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Button } from "@heroui/react";
+import { Button, Tooltip } from "@heroui/react";
 import { Send, Star, Undo2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
-import { JobCard } from "@/components/JobCard";
+import { JobList, JobRow } from "@/components/JobRow";
 import { MarkAppliedDialog } from "@/components/MarkAppliedDialog";
+import { TailorButton } from "@/components/TailorButton";
 import { ErrorNote, Loading } from "@/components/States";
 import { SHORTLIST_STATUSES } from "@/lib/api";
 import { useCards, useSetStatus } from "@/lib/queries";
@@ -22,37 +23,44 @@ export function Shortlist() {
         <ErrorNote error={q.error} />
       ) : !q.data?.length ? (
         <EmptyState icon={Star} title="Nothing shortlisted">
-          Jobs you shortlist from the Inbox show up here. Tailoring arrives in Phase 3.
+          Jobs you shortlist from the Inbox show up here, ready to tailor.
         </EmptyState>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <JobList label="Shortlisted jobs">
           {q.data.map((job) => (
-            <JobCard
+            <JobRow
               key={job.id}
               job={job}
+              from="/shortlist"
               actions={
                 <>
+                  <TailorButton jobId={job.id} />
                   <Button
                     size="sm"
                     color="primary"
+                    variant="flat"
                     startContent={<Send size={14} />}
+                    aria-label="Mark as applied"
                     onPress={() => setApplying(job.id)}
                   >
-                    Mark as applied
+                    Applied
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="flat"
-                    startContent={<Undo2 size={14} />}
-                    onPress={() => set.mutate({ id: job.id, status: "ranked" })}
-                  >
-                    Back to Inbox
-                  </Button>
+                  <Tooltip content="Back to Inbox">
+                    <Button
+                      size="sm"
+                      variant="light"
+                      isIconOnly
+                      aria-label="Back to Inbox"
+                      onPress={() => set.mutate({ id: job.id, status: "ranked" })}
+                    >
+                      <Undo2 size={15} />
+                    </Button>
+                  </Tooltip>
                 </>
               }
             />
           ))}
-        </div>
+        </JobList>
       )}
       {applying && <MarkAppliedDialog jobId={applying} open onClose={() => setApplying(null)} />}
     </>

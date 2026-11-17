@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   Accordion,
   AccordionItem,
@@ -6,19 +6,19 @@ import {
   Button,
   Card,
   CardBody,
-  CardHeader,
   Chip,
   Progress,
   Tooltip,
 } from "@heroui/react";
-import { Activity, CloudDownload, Coins, Cpu, RefreshCw } from "lucide-react";
+import { Activity, Coins, Cpu, RefreshCw } from "lucide-react";
 import { parseSettings } from "@jc/core/browser";
 import { PageHeader } from "@/components/PageHeader";
+import { FetchNowButton, useFetchNow } from "@/components/FetchNow";
+import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorNote, Loading } from "@/components/States";
 import { ago } from "@/lib/format";
 import {
-  fetchNow,
   getApifySpend,
   getLlmUsageToday,
   getSettings,
@@ -127,17 +127,14 @@ function RunItemTitle({ r }: { r: RunRow }) {
 
 export function Runs() {
   useLiveRuns();
-  const qc = useQueryClient();
   const runs = useQuery({ queryKey: ["runs"], queryFn: () => listRuns(), refetchInterval: 20_000 });
   const health = useQuery({ queryKey: ["health"], queryFn: listSourceHealth });
   const spend = useQuery({ queryKey: ["spend"], queryFn: getApifySpend });
   const llm = useQuery({ queryKey: ["llm-usage"], queryFn: getLlmUsageToday });
   const settings = useQuery({ queryKey: ["settings"], queryFn: getSettings });
   const s = settings.data?.settings ?? parseSettings(null);
-  const fetch = useMutation({
-    mutationFn: () => fetchNow("all"),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["runs"] }),
-  });
+  // Shared with the shell's Fetch now button, so a fetch started elsewhere is reported here too.
+  const fetch = useFetchNow();
 
   const cap = s.sources.apify.monthlyBudgetUsd;
   const spent = spend.data?.spent ?? 0;
@@ -159,17 +156,8 @@ export function Runs() {
     <>
       <PageHeader
         title="Runs"
-        description="Fetch history, source health and spend. Schedules run on their own; Fetch now runs everything immediately."
-        actions={
-          <Button
-            color="primary"
-            startContent={!fetch.isPending && <CloudDownload size={18} />}
-            isLoading={fetch.isPending}
-            onPress={() => fetch.mutate()}
-          >
-            Fetch now
-          </Button>
-        }
+        description="Fetch history, source health and spend."
+        actions={<FetchNowButton />}
       />
       <div className="flex flex-col gap-6">
         {apifyPaused && (
@@ -191,52 +179,43 @@ export function Runs() {
         )}
 
         <div className="grid gap-4 md:grid-cols-2">
-          <Card shadow="sm">
-            <CardHeader className="gap-2 px-5 pt-5 pb-0">
-              <Coins size={18} className="text-default-500" />
-              <h2 className="text-medium font-semibold">Apify spend · {spend.data?.month}</h2>
-            </CardHeader>
-            <CardBody className="gap-3 px-5 pb-5">
-              <Progress
-                aria-label="Apify budget used"
-                value={Math.min(100, (spent / Math.max(cap, 0.01)) * 100)}
-                color={spent / cap > 0.8 ? "warning" : "primary"}
-                label={`$${spent.toFixed(2)} of $${cap.toFixed(2)}`}
-                showValueLabel
-              />
-              <p className="text-tiny text-default-500">
-                Remaining ${Math.max(0, cap - spent).toFixed(2)} · projected month-end $
-                {(spend.data?.projected ?? 0).toFixed(2)}
-              </p>
-              {Object.keys(spend.data?.bySource ?? {}).length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {Object.entries(spend.data!.bySource).map(([k, v]) => (
-                    <Chip key={k} size="sm" variant="flat">
-                      {SOURCE_NAMES[k] ?? k}: ${v.toFixed(3)}
-                    </Chip>
-                  ))}
-                </div>
-              )}
-            </CardBody>
-          </Card>
-          <Card shadow="sm">
-            <CardHeader className="gap-2 px-5 pt-5 pb-0">
-              <Cpu size={18} className="text-default-500" />
-              <h2 className="text-medium font-semibold">Free-model requests today</h2>
-            </CardHeader>
-            <CardBody className="gap-3 px-5 pb-5">
-              <Progress
-                aria-label="LLM requests used today"
-                value={Math.min(100, ((llm.data ?? 0) / s.dailyLlmRequests) * 100)}
-                label={`${llm.data ?? 0} of ${s.dailyLlmRequests}`}
-                showValueLabel
-              />
-              <p className="text-tiny text-default-500">
-                Jobs are scored {s.llmBatchSize} per request. When the budget runs out, the rest
-                wait in Inbox → Waiting until tomorrow.
-              </p>
-            </CardBody>
-          </Card>
+          <SectionCard
+            icon={<Coins size={18} />}
+            title={`Apify spend · ${spend.data?.month ?? ""}`}
+          >
+            <Progress
+              aria-label="Apify budget used"
+              value={Math.min(100, (spent / Math.max(cap, 0.01)) * 100)}
+              color={spent / cap > 0.8 ? "warning" : "primary"}
+              label={`$${spent.toFixed(2)} of $${cap.toFixed(2)}`}
+              showValueLabel
+            />
+            <p className="text-tiny text-default-500">
+              Remaining ${Math.max(0, cap - spent).toFixed(2)} · projected month-end $
+              {(spend.data?.projected ?? 0).toFixed(2)}
+            </p>
+            {Object.keys(spend.data?.bySource ?? {}).length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(spend.data!.bySource).map(([k, v]) => (
+                  <Chip key={k} size="sm" variant="flat">
+                    {SOURCE_NAMES[k] ?? k}: ${v.toFixed(3)}
+                  </Chip>
+                ))}
+              </div>
+            )}
+          </SectionCard>
+          <SectionCard icon={<Cpu size={18} />} title="Free-model requests today">
+            <Progress
+              aria-label="LLM requests used today"
+              value={Math.min(100, ((llm.data ?? 0) / s.dailyLlmRequests) * 100)}
+              label={`${llm.data ?? 0} of ${s.dailyLlmRequests}`}
+              showValueLabel
+            />
+            <p className="text-tiny text-default-500">
+              Jobs are scored {s.llmBatchSize} per request. When the budget runs out, the rest wait
+              in Inbox → Waiting until tomorrow.
+            </p>
+          </SectionCard>
         </div>
 
         <section aria-labelledby="health-h">

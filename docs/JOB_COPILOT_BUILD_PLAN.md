@@ -507,6 +507,8 @@ pnpm workspaces, TypeScript strict, ESLint + Prettier, and CI running typecheck,
 | 9 | Freshness | **Near real-time** | Fetch now + watchlist every 30 min + frequent free-source polls (section 4.1). |
 | 10 | Resume/cover templates (2026-11-16) | **Owner's `resume.cls` is fixed; cover letter uses the same class** | `templates/resume/resume.cls` (not configurable). Master `.tex` targets it. Cover letter = `templates/cover/cover.tex` on the same class (pdflatex), replacing decision 3's upstream `cover.cls` + XeLaTeX. |
 | 11 | Mobile + UI (2026-11-16) | **HeroUI design system; section 9.1 mobile rules relaxed** | UI built with the HeroUI library / "HeroUI Figma Kit". Must stay usable on phones, but HeroUI patterns win over 9.1's specifics. |
+| 12 | Facts bank (2026-11-17) | **No facts bank: the master resume `.tex` is the only source of truth** | Section 8.1 `profile_md` is dropped. Grounding, `source_fact` quotes, scoring and the cover letter use only the master resume. Tailoring may reword, reorder or trim it, never add facts. Settings has no facts editor. |
+| 13 | Web layout (2026-11-17) | **Direction B (master–detail), layout only, HeroUI default theme kept** | Step 1: bottom tab bar on mobile, slim icon rail, one-row headers, dense ranked list, Job detail tabs (Overview · Tailored · Description · Activity) with a sticky action bar. Step 2: split list + detail on desktop with keyboard shortcuts. |
 
 ## 15. Definition of done
 

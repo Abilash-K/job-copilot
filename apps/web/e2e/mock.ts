@@ -98,6 +98,8 @@ export async function mockBackend(page: Page) {
     },
   ];
   const watchlist: Record<string, unknown>[] = [];
+  /** Phase 3: tailored documents, keyed by job id (empty by default → "No tailored documents yet"). */
+  const documents: Record<string, Record<string, unknown>[]> = {};
   const dispatches: unknown[] = [];
   const param = (u: URL, k: string) => u.searchParams.get(k);
   const byId = (u: URL) =>
@@ -309,7 +311,15 @@ export async function mockBackend(page: Page) {
         },
       });
     }
-    if (path === "/rest/v1/runs") return reply(route, runs, obj);
+    if (path === "/rest/v1/runs") {
+      // Tailor runs are looked up per job; fetch runs live in `runs` (Phase 2).
+      if (param(u, "kind") === "eq.tailor") return reply(route, [], obj);
+      return reply(route, runs, obj);
+    }
+    if (path === "/rest/v1/documents") {
+      const id = (param(u, "job_id") ?? "").replace(/^eq\./, "");
+      return reply(route, documents[id] ?? [], obj);
+    }
     if (path === "/rest/v1/source_state") return reply(route, sourceState, obj);
     if (path === "/rest/v1/apify_spend")
       return reply(route, [{ source: "apify-naukri", cost_usd: 0.42 }], obj);
@@ -341,7 +351,7 @@ export async function mockBackend(page: Page) {
     }
     return route.fulfill({ status: 404, json: { message: `unmocked ${req.method()} ${path}` } });
   });
-  return { jobs, profile, auth, runs, sourceState, watchlist, dispatches };
+  return { jobs, profile, auth, runs, sourceState, watchlist, dispatches, documents };
 }
 
 export async function expectNoHorizontalScroll(page: Page) {
@@ -349,4 +359,60 @@ export async function expectNoHorizontalScroll(page: Page) {
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   if (overflow > 0) throw new Error(`horizontal overflow of ${overflow}px on ${page.url()}`);
+}
+
+/** A tailored CV + cover letter pair for one job (Phase 3 panel fixtures). */
+export function sampleDocuments(): Record<string, unknown>[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: "d1",
+      kind: "cv",
+      version: 1,
+      created_at: now,
+      pdf_path: "u/j/cv_v1.pdf",
+      tex_path: "u/j/cv_v1.tex",
+      body_text: null,
+      edits: [
+        {
+          id: "e1",
+          zone: "summary",
+          old: "Comfortable with SQL, Excel and stakeholder workshops.",
+          new: "Comfortable with SQL, Power BI, Excel and stakeholder workshops.",
+          reason: "posting asks for Power BI",
+          source_fact: "Built a Power BI dashboard tracking carrier on-time performance",
+          problems: [],
+        },
+      ],
+      grounding_report: { dropped: [] },
+      layout_report: { pages: 1, trims: 0 },
+      ats_report: { ok: true, problems: [], warnings: [] },
+      report: {
+        before: { coverage: 0.52, overall: 64 },
+        after: { coverage: 0.71, overall: 70 },
+        gaps: [
+          {
+            text: "Tableau certification",
+            why: "Asked for in the posting; not in your resume, so not added",
+          },
+        ],
+        warnings: [],
+      },
+    },
+    {
+      id: "d2",
+      kind: "cover_letter",
+      version: 1,
+      created_at: now,
+      pdf_path: "u/j/cover_v1.pdf",
+      tex_path: null,
+      body_text:
+        "Dear Hiring Manager,\n\nI am applying for the Business Analyst role. At Amazon I built a Power BI dashboard tracking carrier on-time performance and ran stakeholder workshops to turn requests into user stories.\n\nI would welcome the chance to bring the same rigour to your team.\n\nSincerely,\nPriya",
+      edits: null,
+      grounding_report: { removed: [] },
+      layout_report: { pages: 1, words: 210 },
+      ats_report: null,
+      report: null,
+    },
+  ];
 }

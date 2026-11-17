@@ -19,6 +19,7 @@ export function verdictTone(verdict: string): Tone {
 }
 
 const SIZES = {
+  sm: { svg: "size-11", value: "text-small" },
   md: { svg: "size-14", value: "text-medium" },
   lg: { svg: "size-24", value: "text-2xl" },
 };
@@ -37,7 +38,7 @@ export function ScoreCircle({
       color={scoreTone(score)}
       showValueLabel
       valueLabel={score ?? "–"}
-      strokeWidth={size === "lg" ? 3 : 3.5}
+      strokeWidth={size === "lg" ? 3 : size === "sm" ? 3 : 3.5}
       classNames={{
         base: "shrink-0",
         svg: `${SIZES[size].svg} drop-shadow-sm`,

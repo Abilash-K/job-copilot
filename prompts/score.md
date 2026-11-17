@@ -8,7 +8,7 @@
 - FAIL if the posting requires citizenship/permanent residency of another country, a security clearance, or a work permit for a country outside India the candidate does not hold. Quote the wording in `one_line_reason`.
 - PASS otherwise (silence on eligibility is PASS for roles based in India or remote-from-India).
 
-**Language gate.** Compare languages the ROLE requires (not the language the ad is written in) with the languages in the candidate facts.
+**Language gate.** Compare languages the ROLE requires (not the language the ad is written in) with the languages in the candidate's resume.
 
 - FAIL: requires a language the candidate does not list at all.
 - FLAG: requires a listed language at a plausibly higher level than declared.
@@ -24,7 +24,7 @@
 
 ### Technical skills match (weight 30%)
 
-How well do required/preferred skills match the candidate's actual skills (SQL, Excel, requirements gathering, process mapping, BI tools, etc. — only what the facts list)?
+How well do required/preferred skills match the candidate's actual skills (SQL, Excel, requirements gathering, process mapping, BI tools, etc. — only what the resume list)?
 
 | Score  | Meaning                                      |
 | ------ | -------------------------------------------- |
@@ -67,7 +67,7 @@ Target roles: Business Analyst, Associate Business Analyst, Product Analyst, Bus
 
 ## Rules
 
-- Scores come from the posting text and the candidate facts ONLY. Do not use outside knowledge of the company.
+- Scores come from the posting text and the candidate's resume ONLY. Do not use outside knowledge of the company.
 - Honesty: always list real gaps. A weak fit gets a low score even at a famous company.
 - `strengths` and `gaps`: short, specific, each tied to a posting requirement.
 - `keywords`: the skills, tools and domain terms the posting requires or prefers, in the posting's exact wording (for ATS keyword coverage).

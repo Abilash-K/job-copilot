@@ -1,20 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Alert,
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  Input,
-  Slider,
-  Switch,
-  Textarea,
-} from "@heroui/react";
+import { Alert, Button, Input, Slider, Switch, Textarea } from "@heroui/react";
 import { Save } from "lucide-react";
 import { AppSettingsSchema, type AppSettings } from "@jc/core/browser";
 import { PageHeader } from "@/components/PageHeader";
 import { SettingsNav } from "@/components/SettingsNav";
+import { SectionCard as Section } from "@/components/SectionCard";
 import { ErrorNote, Loading } from "@/components/States";
 import { getSettings, saveSettings, type SettingsBundle } from "@/lib/ops";
 
@@ -31,26 +22,6 @@ const csv = (s: string) =>
     .filter(Boolean);
 const num = (s: string, fallback: number) =>
   Number.isFinite(Number(s)) && s.trim() !== "" ? Number(s) : fallback;
-
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Card shadow="sm">
-      <CardHeader className="flex-col items-start gap-1 px-5 pt-5 pb-0 md:px-6">
-        <h2 className="text-medium font-semibold">{title}</h2>
-        {description && <p className="text-small text-default-500">{description}</p>}
-      </CardHeader>
-      <CardBody className="gap-4 px-5 pt-4 pb-6 md:px-6">{children}</CardBody>
-    </Card>
-  );
-}
 
 const APIFY_SITES = [
   ["naukri", "Naukri"],
@@ -139,10 +110,31 @@ export function SearchSettings() {
       <PageHeader
         title="Settings"
         description="What to search for, where, and how jobs are filtered and scored."
+        sticky
+        actions={
+          <>
+            {saved && (
+              <span role="status" className="text-small text-success">
+                Saved
+              </span>
+            )}
+            <Button
+              type="submit"
+              form="search-settings-form"
+              color="primary"
+              startContent={!m.isPending && <Save size={16} />}
+              isLoading={m.isPending}
+              isDisabled={!canSave}
+            >
+              Save
+            </Button>
+          </>
+        }
       />
       <SettingsNav />
       <form
-        className="flex flex-col gap-5 pb-24"
+        id="search-settings-form"
+        className="flex max-w-4xl flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();
           if (canSave) m.mutate();
@@ -457,22 +449,6 @@ export function SearchSettings() {
         {m.error && (
           <Alert color="danger" title="Couldn't save" description={(m.error as Error).message} />
         )}
-        <div className="sticky bottom-4 z-10 flex items-center gap-3 self-start rounded-large bg-content1/90 p-2 shadow-medium backdrop-blur">
-          <Button
-            type="submit"
-            color="primary"
-            startContent={!m.isPending && <Save size={16} />}
-            isLoading={m.isPending}
-            isDisabled={!canSave}
-          >
-            Save
-          </Button>
-          {saved && (
-            <span role="status" className="pr-2 text-small text-success">
-              Saved
-            </span>
-          )}
-        </div>
       </form>
     </>
   );

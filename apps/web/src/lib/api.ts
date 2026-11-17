@@ -64,7 +64,6 @@ export interface JobDetail {
 export interface Profile {
   user_id: string;
   full_name: string | null;
-  profile_md: string | null;
   master_resume_tex: string | null;
   weights: Record<string, number> | null;
 }
@@ -205,10 +204,7 @@ export const rescore = (jobId: string) =>
 
 export async function getProfile(): Promise<Profile | null> {
   return check(
-    await db()
-      .from("profiles")
-      .select("user_id,full_name,profile_md,master_resume_tex,weights")
-      .maybeSingle(),
+    await db().from("profiles").select("user_id,full_name,master_resume_tex,weights").maybeSingle(),
   ) as Profile | null;
 }
 export async function saveProfile(userId: string, patch: Partial<Omit<Profile, "user_id">>) {

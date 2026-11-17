@@ -1,5 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { Tab, Tabs } from "@heroui/react";
+import { PAGE_TABS } from "./pageTabs";
 
 /** Sub-navigation for the Settings area (router-driven HeroUI Tabs). */
 export function SettingsNav() {
@@ -8,9 +9,8 @@ export function SettingsNav() {
     <Tabs
       aria-label="Settings sections"
       selectedKey={pathname}
-      variant="underlined"
-      color="primary"
-      className="mb-5 -mt-2"
+      {...PAGE_TABS}
+      classNames={{ ...PAGE_TABS.classNames, base: `${PAGE_TABS.classNames.base} mb-5` }}
     >
       <Tab key="/settings" title="Profile" href="/settings" />
       <Tab key="/settings/search" title="Search & sources" href="/settings/search" />

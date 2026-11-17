@@ -88,7 +88,6 @@ export interface ScoreRow {
 }
 
 export interface ProfileData {
-  profile_md: string | null;
   master_resume_tex: string | null;
   weights: unknown;
 }
@@ -228,7 +227,6 @@ export async function scoreJob(
   const ctx = await scoringContext(repo);
   const messages = buildTriageMessages({
     rubricMd: SCORE_RUBRIC,
-    profileMd: ctx.profileMd,
     resumeText: ctx.resumeText,
     job: {
       title: job.title,
@@ -257,7 +255,6 @@ export async function scoreJob(
 export interface ScoringContext {
   weights: Weights;
   resumeText: string;
-  profileMd: string;
 }
 
 export async function scoringContext(repo: Repo): Promise<ScoringContext> {
@@ -267,7 +264,6 @@ export async function scoringContext(repo: Repo): Promise<ScoringContext> {
       ? (profile.weights as Weights)
       : DEFAULT_WEIGHTS,
     resumeText: profile.master_resume_tex ? latexToText(profile.master_resume_tex) : "",
-    profileMd: profile.profile_md ?? "",
   };
 }
 

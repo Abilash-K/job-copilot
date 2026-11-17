@@ -52,7 +52,6 @@ export async function rankJobs(
         "triage",
         buildBatchTriageMessages({
           rubricMd: SCORE_RUBRIC,
-          profileMd: ctx.profileMd,
           resumeText: ctx.resumeText,
           jobs: batch.map((j) => ({
             id: j.id,

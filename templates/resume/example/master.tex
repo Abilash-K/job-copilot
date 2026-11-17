@@ -1,0 +1,54 @@
+% Example master resume for tests and as a starting point (fictitious person).
+% Editable zones are marked with % <EDIT:name> ... % </EDIT:name>; everything else is locked.
+% This file is the only source of truth: tailoring may reword, reorder or trim it, never add facts.
+\documentclass{resume}
+\usepackage[left=0.75in,top=0.6in,right=0.75in,bottom=0.6in]{geometry}
+
+\name{Priya Raman}
+\address{Chennai, Tamil Nadu \\ +91 98765 43210 \\ priya.raman@example.com}
+\address{linkedin.com/in/priya-raman-example}
+
+\begin{document}
+
+\begin{rSection}{Summary}
+% <EDIT:summary>
+Business analyst with 2 years at Amazon turning operational data into process improvements. Comfortable with SQL, Excel and stakeholder workshops.
+% </EDIT:summary>
+\end{rSection}
+
+\begin{rSection}{Experience}
+\begin{rSubsection}{Amazon}{Jun 2023 - Present}{Business Analyst, Operations}{Chennai}
+% <EDIT:amazon_bullets>
+\item Built weekly SQL reports on delivery exceptions for 14 fulfilment centres, used by regional managers.
+\item Mapped the returns process with operations and finance teams and removed 3 manual hand-offs.
+\item Automated an Excel reconciliation that saved the team 6 hours a week.
+\item Gathered requirements from 20 stakeholders for a carrier dashboard and wrote the user stories in Jira.
+\item Built a Power BI dashboard tracking carrier on-time performance for the regional operations team.
+\item Ran UAT sessions with warehouse leads before the dashboard launch.
+% </EDIT:amazon_bullets>
+\end{rSubsection}
+
+\begin{rSubsection}{Zoho}{Jan 2023 - May 2023}{Business Analyst Intern}{Chennai}
+% <EDIT:intern_bullets>
+\item Analysed support-ticket data in Excel to find the top 5 causes of escalations.
+\item Documented as-is and to-be workflows for the billing team in Visio.
+% </EDIT:intern_bullets>
+\end{rSubsection}
+\end{rSection}
+
+\begin{rSection}{Education}
+{\bf Anna University} \hfill {2019 - 2023}\\
+B.E. Computer Science, CGPA 8.4
+\end{rSection}
+
+\begin{rSection}{Skills}
+\begin{tabular}{ @{} >{\bfseries}l @{\hspace{6ex}} l }
+% <EDIT:skills>
+Analysis & SQL, Excel, Power BI, Python (basic) \\
+Process & Requirements gathering, process mapping, user stories, UAT \\
+Tools & Jira, Confluence, Visio \\
+% </EDIT:skills>
+\end{tabular}
+\end{rSection}
+
+\end{document}

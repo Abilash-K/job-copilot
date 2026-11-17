@@ -26,7 +26,7 @@ test("login page renders an email + password form, mobile-safe", async ({ page }
   await expectNoHorizontalScroll(page);
 });
 
-test("signed-in shell: navbar menu on mobile, sidebar on desktop, every page fits", async ({
+test("signed-in shell: bottom tab bar on mobile, icon rail on desktop, every page fits", async ({
   page,
   isMobile,
 }) => {
@@ -57,23 +57,22 @@ test("signed-in shell: navbar menu on mobile, sidebar on desktop, every page fit
   await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
 
   const sidebar = page.getByRole("navigation", { name: "Primary" });
-  const menuToggle = page.getByRole("button", { name: "Open menu" });
+  const tabBar = page.getByRole("navigation", { name: "Mobile navigation" });
   if (isMobile) {
     await expect(sidebar).toBeHidden();
-    await expect(menuToggle).toBeVisible();
+    await expect(tabBar).toBeVisible();
   } else {
     await expect(sidebar).toBeVisible();
-    await expect(menuToggle).toBeHidden();
+    await expect(tabBar).toBeHidden();
   }
+  const nav = isMobile ? tabBar : sidebar;
+  // Add job and Fetch now are global (rail on desktop, top bar on mobile), one of each per page.
+  await expect(page.getByRole("link", { name: "Add job" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Fetch now" })).toHaveCount(1);
 
   for (const label of ["Shortlist", "Tracker", "Runs", "Settings", "Inbox"]) {
-    if (isMobile) {
-      await menuToggle.click();
-      await page.getByLabel("Mobile navigation").getByRole("link", { name: label }).click();
-      await expect(page.getByLabel("Mobile navigation")).toBeHidden();
-    } else {
-      await sidebar.getByRole("link", { name: label }).click();
-    }
+    await nav.getByRole("link", { name: label }).click();
+    await expect(nav.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1, name: label })).toBeVisible();
     await expectNoHorizontalScroll(page);
   }

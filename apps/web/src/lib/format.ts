@@ -19,11 +19,21 @@ export const plusDaysIso = (iso: string, n: number) => {
 export const SOURCE_LABEL: Record<string, string> = {
   manual: "Manual",
   linkedin: "LinkedIn",
+  "apify-linkedin": "LinkedIn",
   watchlist: "Careers page",
   adzuna: "Adzuna",
   freehire: "freehire",
   "apify-naukri": "Naukri",
+  naukri: "Naukri",
   "apify-indeed": "Indeed",
+  indeed: "Indeed",
   "apify-wellfound": "Wellfound",
-  "apify-linkedin": "LinkedIn",
+  wellfound: "Wellfound",
 };
+/** Display name for a source id; unknown ids are title-cased instead of shown raw. */
+export const sourceLabel = (s: string) =>
+  SOURCE_LABEL[s] ??
+  s
+    .replace(/^apify-/, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
