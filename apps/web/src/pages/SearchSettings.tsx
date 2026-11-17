@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Input, Slider, Switch, Textarea } from "@heroui/react";
 import { Save } from "lucide-react";
 import { APIFY_LINKEDIN_RECOMMENDED, AppSettingsSchema, type AppSettings } from "@jc/core/browser";
+import { LabeledSwitch } from "@/components/app/Toggles";
 import { PageHeader } from "@/components/PageHeader";
 import { SettingsNav } from "@/components/SettingsNav";
 import { SectionCard as Section } from "@/components/SectionCard";
 import { ErrorNote, Loading } from "@/components/States";
 import { getSettings, saveSettings, type SettingsBundle } from "@/lib/ops";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { Label } from "@/components/ui/label";
+import { Notice } from "@/components/app/Notice";
+import { TextField, TextAreaField } from "@/components/app/Field";
 
 type Weights = SettingsBundle["weights"];
 const lines = (s: string) =>
@@ -115,18 +120,17 @@ export function SearchSettings() {
         actions={
           <>
             {saved && (
-              <span role="status" className="text-small text-success">
+              <span role="status" className="text-sm text-success">
                 Saved
               </span>
             )}
             <Button
               type="submit"
               form="search-settings-form"
-              color="primary"
-              startContent={!m.isPending && <Save size={16} />}
-              isLoading={m.isPending}
-              isDisabled={!canSave}
+              loading={m.isPending}
+              disabled={!canSave}
             >
+              {!m.isPending && <Save size={16} />}
               Save
             </Button>
           </>
@@ -145,9 +149,9 @@ export function SearchSettings() {
           title="Search"
           description="Every enabled source runs these queries. LinkedIn uses the first 4 for Chennai only."
         >
-          <Textarea
+          <TextAreaField
             label="Queries (one per line)"
-            minRows={4}
+            rows={4}
             value={s.queries.join("\n")}
             onValueChange={(v) =>
               set((d) => {
@@ -155,9 +159,9 @@ export function SearchSettings() {
               })
             }
           />
-          <Textarea
+          <TextAreaField
             label="Search locations (one per line; add “(remote)” for remote searches)"
-            minRows={2}
+            rows={2}
             value={s.searchLocations
               .map((l) => `${l.location}${l.remote ? " (remote)" : ""}`)
               .join("\n")}
@@ -170,7 +174,7 @@ export function SearchSettings() {
               })
             }
           />
-          <Input
+          <TextField
             type="number"
             label="Max job age (days)"
             min={1}
@@ -187,7 +191,7 @@ export function SearchSettings() {
           title="Filters"
           description="Applied before any AI scoring. Filtered jobs stay visible in Inbox → Filtered out with the rule that caught them."
         >
-          <Input
+          <TextField
             label="Title must include one of (comma-separated)"
             value={s.titleRequired.join(", ")}
             onValueChange={(v) =>
@@ -196,7 +200,7 @@ export function SearchSettings() {
               })
             }
           />
-          <Input
+          <TextField
             label="Exclude titles containing (comma-separated)"
             value={s.titleExclude.join(", ")}
             onValueChange={(v) =>
@@ -205,7 +209,7 @@ export function SearchSettings() {
               })
             }
           />
-          <Input
+          <TextField
             label="Allowed locations (comma-separated)"
             value={s.locations.join(", ")}
             onValueChange={(v) =>
@@ -215,7 +219,7 @@ export function SearchSettings() {
             }
           />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input
+            <TextField
               type="number"
               label="Max years of experience required"
               min={0}
@@ -226,7 +230,7 @@ export function SearchSettings() {
                 })
               }
             />
-            <Input
+            <TextField
               type="number"
               label="Minimum score shown in Inbox"
               min={0}
@@ -239,10 +243,10 @@ export function SearchSettings() {
               }
             />
           </div>
-          <Textarea
+          <TextAreaField
             label="Company blocklist (one per line: Name = alias, alias)"
             placeholder={"Tata Consultancy Services = TCS\nInfosys"}
-            minRows={3}
+            rows={3}
             value={s.companyBlocklist
               .map((b) => [b.name, b.aliases.join(", ")].filter(Boolean).join(" = "))
               .join("\n")}
@@ -255,7 +259,7 @@ export function SearchSettings() {
               })
             }
           />
-          <Input
+          <TextField
             label="Your skills (comma-separated; jobs mentioning fewer than the minimum share are filtered)"
             value={s.skills.join(", ")}
             onValueChange={(v) =>
@@ -269,46 +273,46 @@ export function SearchSettings() {
 
         <Section title="Sources">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Switch
-              isSelected={s.sources.watchlist.enabled}
-              onValueChange={(v) =>
+            <LabeledSwitch
+              checked={s.sources.watchlist.enabled}
+              onCheckedChange={(v) =>
                 set((d) => {
                   d.sources.watchlist.enabled = v;
                 })
               }
             >
               Company career pages (every 30 min)
-            </Switch>
-            <Switch
-              isSelected={s.sources.linkedin.enabled}
-              onValueChange={(v) =>
+            </LabeledSwitch>
+            <LabeledSwitch
+              checked={s.sources.linkedin.enabled}
+              onCheckedChange={(v) =>
                 set((d) => {
                   d.sources.linkedin.enabled = v;
                 })
               }
             >
               LinkedIn (≤ {s.sources.linkedin.maxRunsPerDay} runs/day)
-            </Switch>
-            <Switch
-              isSelected={s.sources.adzuna.enabled}
-              onValueChange={(v) =>
+            </LabeledSwitch>
+            <LabeledSwitch
+              checked={s.sources.adzuna.enabled}
+              onCheckedChange={(v) =>
                 set((d) => {
                   d.sources.adzuna.enabled = v;
                 })
               }
             >
               Adzuna
-            </Switch>
-            <Switch
-              isSelected={s.sources.freehire.enabled}
-              onValueChange={(v) =>
+            </LabeledSwitch>
+            <LabeledSwitch
+              checked={s.sources.freehire.enabled}
+              onCheckedChange={(v) =>
                 set((d) => {
                   d.sources.freehire.enabled = v;
                 })
               }
             >
               freehire
-            </Switch>
+            </LabeledSwitch>
           </div>
         </Section>
 
@@ -316,7 +320,7 @@ export function SearchSettings() {
           title="Apify (Naukri, Indeed, Wellfound, LinkedIn backup)"
           description="Paid from Apify's free $5/month credit. A run is skipped whenever it could push this month's spend over the cap. If an actor's output stops validating, the Sources page flags it: swap the actor ID here."
         >
-          <Input
+          <TextField
             type="number"
             label="Monthly budget cap (USD)"
             step="0.1"
@@ -332,23 +336,23 @@ export function SearchSettings() {
           {APIFY_SITES.map(([k, label]) => {
             const c = s.sources.apify[k];
             return (
-              <div key={k} className="flex flex-col gap-3 rounded-large border border-divider p-4">
-                <Switch
-                  isSelected={c.enabled}
-                  onValueChange={(v) =>
+              <div key={k} className="flex flex-col gap-3 rounded-lg border border-border p-4">
+                <LabeledSwitch
+                  checked={c.enabled}
+                  onCheckedChange={(v) =>
                     set((d) => {
                       d.sources.apify[k].enabled = v;
                     })
                   }
                 >
                   {label}
-                </Switch>
+                </LabeledSwitch>
                 {k === "linkedin" && c.actorId !== APIFY_LINKEDIN_RECOMMENDED.actorId && (
                   <Button
+                    variant="secondary"
                     size="sm"
-                    variant="flat"
                     className="self-start"
-                    onPress={() => {
+                    onClick={() => {
                       set((d) => {
                         Object.assign(d.sources.apify.linkedin, APIFY_LINKEDIN_RECOMMENDED);
                       });
@@ -361,7 +365,7 @@ export function SearchSettings() {
                     Use recommended actor ({APIFY_LINKEDIN_RECOMMENDED.actorId})
                   </Button>
                 )}
-                <Input
+                <TextField
                   label="Actor ID"
                   placeholder="username/actor-name"
                   value={c.actorId}
@@ -372,7 +376,7 @@ export function SearchSettings() {
                   }
                 />
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <Input
+                  <TextField
                     type="number"
                     label="Max items / run"
                     value={String(c.maxItems)}
@@ -382,7 +386,7 @@ export function SearchSettings() {
                       })
                     }
                   />
-                  <Input
+                  <TextField
                     type="number"
                     step="0.01"
                     label="USD per 1,000 items"
@@ -393,7 +397,7 @@ export function SearchSettings() {
                       })
                     }
                   />
-                  <Input
+                  <TextField
                     type="number"
                     step="0.001"
                     label="USD start fee"
@@ -405,14 +409,13 @@ export function SearchSettings() {
                     }
                   />
                 </div>
-                <Textarea
+                <TextAreaField
                   label="Actor input (JSON; placeholders {{query}}, {{location}}, {{maxItems}}, {{days}})"
-                  minRows={3}
-                  classNames={{ input: "font-mono text-tiny" }}
+                  rows={3}
                   value={inputs[k] ?? "{}"}
                   onValueChange={(v) => setInputs((x) => ({ ...x, [k]: v }))}
-                  isInvalid={!!inputErrors[k]}
-                  errorMessage={inputErrors[k]}
+                  error={inputErrors[k]}
+                  textareaClassName="font-mono text-xs"
                 />
               </div>
             );
@@ -432,7 +435,7 @@ export function SearchSettings() {
                 ["weeklyInterviews", "Interviews / week"],
               ] as const
             ).map(([k, label]) => (
-              <Input
+              <TextField
                 key={k}
                 type="number"
                 inputMode="numeric"
@@ -454,22 +457,26 @@ export function SearchSettings() {
           description="Weights must add up to 100. Free models have daily limits, so scoring is batched and budgeted."
         >
           {(["technical", "experience", "behavioral", "career"] as const).map((k) => (
-            <Slider
-              key={k}
-              label={k[0]!.toUpperCase() + k.slice(1)}
-              step={5}
-              minValue={0}
-              maxValue={100}
-              value={w[k]}
-              onChange={(v) => setW((x) => ({ ...x!, [k]: v as number }))}
-              getValue={(v) => `${v}%`}
-            />
+            <div key={k} className="grid gap-2">
+              <div className="flex items-center justify-between text-sm">
+                <Label id={`w-${k}`}>{k[0]!.toUpperCase() + k.slice(1)}</Label>
+                <span className="text-muted-foreground tabular-nums">{w[k]}%</span>
+              </div>
+              <Slider
+                aria-labelledby={`w-${k}`}
+                step={5}
+                min={0}
+                max={100}
+                value={[w[k]]}
+                onValueChange={([v]) => setW((x) => ({ ...x!, [k]: v ?? 0 }))}
+              />
+            </div>
           ))}
-          <p className={`text-small ${weightSum === 100 ? "text-success" : "text-danger"}`}>
+          <p className={`text-sm ${weightSum === 100 ? "text-success" : "text-destructive"}`}>
             Total: {weightSum}%{weightSum !== 100 && " — must be 100"}
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input
+            <TextField
               type="number"
               label="Daily AI request budget"
               min={1}
@@ -480,7 +487,7 @@ export function SearchSettings() {
                 })
               }
             />
-            <Input
+            <TextField
               type="number"
               label="Jobs per AI request"
               min={1}
@@ -496,7 +503,7 @@ export function SearchSettings() {
         </Section>
 
         {m.error && (
-          <Alert color="danger" title="Couldn't save" description={(m.error as Error).message} />
+          <Notice tone="danger" title="Couldn't save" description={(m.error as Error).message} />
         )}
       </form>
     </>

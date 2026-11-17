@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Chip, Input, Textarea } from "@heroui/react";
 import { CircleAlert, CircleCheck, FileCode2, Save, TriangleAlert, UserRound } from "lucide-react";
 import { validateZones } from "@jc/core/browser";
 import { InstallApp } from "@/components/InstallApp";
@@ -9,6 +8,10 @@ import { SettingsNav } from "@/components/SettingsNav";
 import { SectionCard } from "@/components/SectionCard";
 import { ErrorNote, Loading } from "@/components/States";
 import { getProfile, saveProfile } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Notice } from "@/components/app/Notice";
+import { TextField, TextAreaField } from "@/components/app/Field";
 
 export function Settings() {
   const qc = useQueryClient();
@@ -43,24 +46,19 @@ export function Settings() {
         actions={
           <>
             {saved && (
-              <Chip
-                role="status"
-                color="success"
-                variant="flat"
-                startContent={<CircleCheck size={14} className="ml-1" />}
-              >
+              <Badge variant="success" role="status">
+                <CircleCheck size={14} className="ml-1" />
                 Saved
-              </Chip>
+              </Badge>
             )}
             <Button
               type="submit"
               form="profile-form"
-              color="primary"
               className="font-medium"
-              isLoading={m.isPending}
-              isDisabled={!q.data || (zones !== null && !zones.ok)}
-              startContent={m.isPending ? null : <Save size={16} />}
+              loading={m.isPending}
+              disabled={!q.data || (zones !== null && !zones.ok)}
             >
+              {m.isPending ? null : <Save size={16} />}
               {m.isPending ? "Saving…" : "Save"}
             </Button>
           </>
@@ -88,31 +86,27 @@ export function Settings() {
             title="Master resume (.tex)"
             description="Your resume is the source of truth: tailoring only rewords, reorders or trims what's in it, inside the % <EDIT:…> zones."
           >
-            <Textarea
+            <TextAreaField
               label="LaTeX source"
-              labelPlacement="outside"
-              variant="bordered"
-              minRows={12}
-              maxRows={28}
+              rows={12}
               spellCheck="false"
               value={tex}
               onValueChange={setTex}
-              classNames={{ input: "font-mono text-small leading-6" }}
-              isInvalid={!!zones && !zones.ok}
-              errorMessage={zones && !zones.ok ? zones.errors[0] : undefined}
+              error={zones && !zones.ok ? zones.errors[0] : undefined}
+              textareaClassName="font-mono text-sm leading-6"
               description="Use % <EDIT:summary> … % </EDIT:summary> (also amazon_bullets, intern_bullets, skills)."
             />
             {zones && (
               <div
                 aria-live="polite"
-                className={`flex flex-col gap-2 rounded-medium border-small p-3 text-small ${
+                className={`flex flex-col gap-2 rounded-md border p-3 text-sm ${
                   zones.ok
-                    ? "border-success-200 bg-success-50 dark:bg-success-50/40"
-                    : "border-danger-200 bg-danger-50 dark:bg-danger-50/40"
+                    ? "border-success/30 bg-success/5 dark:bg-success/5"
+                    : "border-destructive/40 bg-destructive/5 dark:bg-destructive/5"
                 }`}
               >
                 <p
-                  className={`flex flex-wrap items-center gap-2 font-medium ${zones.ok ? "text-success-700" : "text-danger-600"}`}
+                  className={`flex flex-wrap items-center gap-2 font-medium ${zones.ok ? "text-success" : "text-destructive"}`}
                 >
                   {zones.ok ? <CircleCheck size={16} /> : <CircleAlert size={16} />}
                   {zones.ok
@@ -120,7 +114,7 @@ export function Settings() {
                     : `${zones.errors.length} error${zones.errors.length === 1 ? "" : "s"}`}
                 </p>
                 {[...zones.errors.slice(1), ...zones.warnings].map((w) => (
-                  <p key={w} className="flex gap-2 text-default-600">
+                  <p key={w} className="flex gap-2 text-foreground/75">
                     <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warning" />
                     {w}
                   </p>
@@ -134,11 +128,9 @@ export function Settings() {
             title="Profile"
             description="Used in the cover letter header."
           >
-            <Input
+            <TextField
               label="Full name"
-              labelPlacement="outside"
               placeholder="Your name"
-              variant="bordered"
               autoComplete="name"
               value={name}
               onValueChange={setName}
@@ -147,7 +139,7 @@ export function Settings() {
           </SectionCard>
 
           {m.error && (
-            <Alert color="danger" title="Couldn't save" description={(m.error as Error).message} />
+            <Notice tone="danger" title="Couldn't save" description={(m.error as Error).message} />
           )}
         </form>
       )}

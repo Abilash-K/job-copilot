@@ -18,7 +18,7 @@ const ThemeContext = createContext<{ theme: Theme; setTheme: (t: Theme) => void 
   setTheme: () => {},
 });
 
-/** HeroUI themes switch on a `light` / `dark` class on <html>. */
+/** shadcn dark mode: a `dark` class on <html> (the `light` class is harmless). */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   useEffect(() => {

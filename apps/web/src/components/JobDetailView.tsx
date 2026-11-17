@@ -1,15 +1,18 @@
-import type { Key, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { Chip, Divider, Link, Progress, Tab, Tabs } from "@heroui/react";
 import { CalendarCheck, CircleAlert, CircleCheck, Eye, Tag } from "lucide-react";
 import { isLocked } from "@jc/core/browser";
 import type { JobDetail } from "@/lib/api";
 import { ago, sourceLabel } from "@/lib/format";
 import { JobActionBar, type JobActions } from "./JobActionBar";
-import { PAGE_TABS } from "./pageTabs";
+import { PageTabs } from "./app/PageTabs";
+import { Meter } from "./app/Meter";
 import { scoreTone } from "./Score";
 import { SectionCard } from "./SectionCard";
 import { TailoredPanel } from "./TailoredPanel";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { badgeVariant } from "@/components/app/tone";
 
 const DIMENSIONS = [
   ["technical", "Technical skills", 30],
@@ -26,7 +29,7 @@ const gateColor = (v: string) =>
 
 function Bullets({ items, dot }: { items: string[]; dot: string }) {
   return (
-    <ul className="flex flex-col gap-2 text-small leading-5 text-default-700">
+    <ul className="flex flex-col gap-2 text-sm leading-5 text-foreground/85">
       {items.map((s) => (
         <li key={s} className="flex gap-2">
           <span className={`mt-2 size-1.5 shrink-0 rounded-full ${dot}`} />
@@ -42,7 +45,7 @@ function Overview({ data }: { data: JobDetail }) {
   if (!score)
     return (
       <SectionCard title="Not scored yet">
-        <p className="text-small text-default-500">
+        <p className="text-sm text-muted-foreground">
           It's waiting for a free-model scoring slot. Use Re-score to try again now.
         </p>
       </SectionCard>
@@ -52,44 +55,32 @@ function Overview({ data }: { data: JobDetail }) {
       <SectionCard title="Score breakdown">
         <div className="flex flex-col gap-4">
           {DIMENSIONS.map(([k, label, w]) => (
-            <Progress
+            <Meter
               key={k}
-              size="sm"
-              radius="full"
               value={score[k]}
-              color={scoreTone(score[k])}
-              showValueLabel
+              tone={scoreTone(score[k])}
               valueLabel={score[k]}
+              aria-label={`${label} ${score[k]} of 100`}
               label={
                 <span>
                   {label}
-                  <span className="ml-1.5 text-tiny text-default-400">{w}%</span>
+                  <span className="ml-1.5 text-xs text-muted-foreground">{w}%</span>
                 </span>
               }
-              classNames={{
-                label: "text-small text-default-700",
-                value: "text-small font-semibold text-foreground",
-              }}
             />
           ))}
           {score.keyword_coverage !== null && (
-            <Progress
-              size="sm"
-              radius="full"
-              color="secondary"
+            <Meter
+              tone="secondary"
               value={Math.round(score.keyword_coverage * 100)}
-              showValueLabel
+              valueLabel={`${Math.round(score.keyword_coverage * 100)}%`}
               label="Keyword coverage"
-              classNames={{
-                label: "text-small text-default-700",
-                value: "text-small font-semibold text-foreground",
-              }}
             />
           )}
         </div>
-        <Divider />
+        <Separator />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-small text-default-500">Gates</span>
+          <span className="mr-1 text-sm text-muted-foreground">Gates</span>
           {(
             [
               ["Eligibility", score.eligibility_gate],
@@ -97,16 +88,16 @@ function Overview({ data }: { data: JobDetail }) {
               ["Location", score.location_verdict],
             ] as const
           ).map(([name, v]) => (
-            <Chip key={name} size="sm" variant="flat" color={gateColor(v)}>
+            <Badge variant={badgeVariant(gateColor(v))} key={name}>
               {name} {v}
-            </Chip>
+            </Badge>
           ))}
         </div>
-        {score.reasons && <p className="text-small leading-6 text-default-700">{score.reasons}</p>}
+        {score.reasons && <p className="text-sm leading-6 text-foreground/85">{score.reasons}</p>}
       </SectionCard>
       <div className="flex min-w-0 flex-col gap-4">
-        <SectionCard title="Gaps" icon={<CircleAlert size={18} className="text-danger" />}>
-          <Bullets items={score.gaps} dot="bg-danger" />
+        <SectionCard title="Gaps" icon={<CircleAlert size={18} className="text-destructive" />}>
+          <Bullets items={score.gaps} dot="bg-destructive" />
         </SectionCard>
         <SectionCard title="Strengths" icon={<CircleCheck size={18} className="text-success" />}>
           <Bullets items={score.strengths} dot="bg-success" />
@@ -115,9 +106,9 @@ function Overview({ data }: { data: JobDetail }) {
           <SectionCard title="Keywords" icon={<Tag size={18} />}>
             <div className="flex flex-wrap gap-1.5">
               {score.keywords.map((k) => (
-                <Chip key={k} size="sm" variant="flat">
+                <Badge variant="secondary" key={k}>
                   {k}
-                </Chip>
+                </Badge>
               ))}
             </div>
           </SectionCard>
@@ -130,7 +121,7 @@ function Overview({ data }: { data: JobDetail }) {
 function Description({ data }: { data: JobDetail }) {
   return (
     <SectionCard title="Job description" description="Cleaned text used for scoring">
-      <div className="max-w-[75ch] text-small leading-6 break-words whitespace-pre-wrap text-default-700">
+      <div className="max-w-[75ch] text-sm leading-6 break-words whitespace-pre-wrap text-foreground/85">
         {data.job.description ?? "—"}
       </div>
     </SectionCard>
@@ -146,20 +137,20 @@ function Activity({ data }: { data: JobDetail }) {
           title="Application"
           icon={<CalendarCheck size={18} className="text-success" />}
         >
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-small">
-            <dt className="text-default-500">Applied</dt>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt className="text-muted-foreground">Applied</dt>
             <dd className="text-foreground">{ago(application.applied_at)}</dd>
-            <dt className="text-default-500">Channel</dt>
+            <dt className="text-muted-foreground">Channel</dt>
             <dd className="text-foreground">{application.channel ?? "—"}</dd>
             {application.follow_up_on && (
               <>
-                <dt className="text-default-500">Follow up</dt>
+                <dt className="text-muted-foreground">Follow up</dt>
                 <dd className="text-foreground">{application.follow_up_on}</dd>
               </>
             )}
           </dl>
           {application.notes && (
-            <p className="rounded-medium bg-default-100 p-3 text-small whitespace-pre-wrap text-default-700">
+            <p className="rounded-md bg-muted p-3 text-sm whitespace-pre-wrap text-foreground/85">
               {application.notes}
             </p>
           )}
@@ -167,29 +158,29 @@ function Activity({ data }: { data: JobDetail }) {
       )}
       <SectionCard title="Seen on" icon={<Eye size={18} />}>
         {sightings.length === 0 ? (
-          <p className="text-small text-default-400">No sightings recorded.</p>
+          <p className="text-sm text-muted-foreground">No sightings recorded.</p>
         ) : (
           <ul className="flex flex-col gap-3">
             {sightings.map((s) => (
               <li key={s.url + s.source} className="flex min-w-0 items-start gap-3">
-                <Chip size="sm" variant="bordered" className="shrink-0 border-small">
+                <Badge variant="outline" className="shrink-0 border">
                   {sourceLabel(s.source)}
-                </Chip>
+                </Badge>
                 <div className="min-w-0 flex-1">
                   {s.url.startsWith("https://manual.invalid/") ? (
-                    <span className="text-small text-default-400">Pasted text</span>
+                    <span className="text-sm text-muted-foreground">Pasted text</span>
                   ) : (
-                    <Link
+                    <a
                       href={s.url}
-                      isExternal
-                      size="sm"
-                      className="block truncate"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block truncate text-sm text-primary underline-offset-4 hover:underline"
                       title={s.url}
                     >
                       {s.url.replace(/^https?:\/\/(www\.)?/, "")}
-                    </Link>
+                    </a>
                   )}
-                  <span className="block text-tiny text-default-400">{ago(s.seen_at)}</span>
+                  <span className="block text-xs text-muted-foreground">{ago(s.seen_at)}</span>
                 </div>
               </li>
             ))}
@@ -197,16 +188,16 @@ function Activity({ data }: { data: JobDetail }) {
         )}
       </SectionCard>
       <SectionCard title="History">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-small">
-          <dt className="text-default-500">First seen</dt>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt className="text-muted-foreground">First seen</dt>
           <dd className="text-foreground">{ago(job.first_seen) || "—"}</dd>
           {job.posted_at && (
             <>
-              <dt className="text-default-500">Posted</dt>
+              <dt className="text-muted-foreground">Posted</dt>
               <dd className="text-foreground">{ago(job.posted_at)}</dd>
             </>
           )}
-          <dt className="text-default-500">Scored</dt>
+          <dt className="text-muted-foreground">Scored</dt>
           <dd className="text-foreground">
             {score ? `${ago(score.created_at)} by ${score.model}` : "Not yet"}
           </dd>
@@ -235,7 +226,7 @@ export function JobDetailView({
   const locked = isLocked(job.status);
   const raw = params.get("tab");
   const tab: JobTab = JOB_TABS.includes(raw as JobTab) ? (raw as JobTab) : "overview";
-  const select = (k: Key) => {
+  const select = (k: string) => {
     const next = new URLSearchParams(params);
     if (k === "overview") next.delete("tab");
     else next.set("tab", String(k));
@@ -247,26 +238,21 @@ export function JobDetailView({
     <>
       <JobActionBar data={data} a={{ ...actions, locked }} />
       {notices && <div className="mb-4 flex flex-col gap-3">{notices}</div>}
-      <Tabs
-        aria-label="Job sections"
-        {...PAGE_TABS}
-        classNames={{ ...PAGE_TABS.classNames, panel: "px-0 pt-4" }}
-        selectedKey={tab}
-        onSelectionChange={select}
-      >
-        <Tab key="overview" title="Overview">
-          <Overview data={data} />
-        </Tab>
-        <Tab key="tailored" title="Tailored">
-          <TailoredPanel jobId={job.id} locked={locked} title={title} />
-        </Tab>
-        <Tab key="description" title="Description">
-          <Description data={data} />
-        </Tab>
-        <Tab key="activity" title="Activity">
-          <Activity data={data} />
-        </Tab>
-      </Tabs>
+      <PageTabs
+        label="Job sections"
+        value={tab}
+        onValueChange={select}
+        items={[
+          { value: "overview", title: "Overview", content: <Overview data={data} /> },
+          {
+            value: "tailored",
+            title: "Tailored",
+            content: <TailoredPanel jobId={job.id} locked={locked} title={title} />,
+          },
+          { value: "description", title: "Description", content: <Description data={data} /> },
+          { value: "activity", title: "Activity", content: <Activity data={data} /> },
+        ]}
+      />
       {/* Room for the pinned mobile action bar. */}
       <div aria-hidden className="h-16 md:hidden" />
     </>

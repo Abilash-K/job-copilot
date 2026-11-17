@@ -1,9 +1,9 @@
 /** Phase 3: "Tailor" action. Dispatches a tailor run, then opens the job's Tailored tab. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@heroui/react";
 import { Wand2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ACTIVE, getTailorRun, startTailor } from "@/lib/tailor";
+import { Button } from "@/components/ui/button";
 
 export function TailorButton({ jobId, size = "sm" }: { jobId: string; size?: "sm" | "md" }) {
   const qc = useQueryClient();
@@ -23,14 +23,13 @@ export function TailorButton({ jobId, size = "sm" }: { jobId: string; size?: "sm
   const busy = start.isPending || (!!run.data && ACTIVE.includes(run.data.status));
   const button = (
     <Button
-      size={size}
-      color="secondary"
-      variant={busy ? "flat" : "solid"}
-      isLoading={busy}
-      isDisabled={busy}
-      startContent={busy ? null : <Wand2 size={size === "sm" ? 14 : 16} />}
-      onPress={() => start.mutate()}
+      variant="outline"
+      size={size === "sm" ? "sm" : "default"}
+      loading={busy}
+      disabled={busy}
+      onClick={() => start.mutate()}
     >
+      {busy ? null : <Wand2 size={size === "sm" ? 14 : 16} />}
       {busy ? "Tailoring…" : "Tailor"}
     </Button>
   );
@@ -38,7 +37,7 @@ export function TailorButton({ jobId, size = "sm" }: { jobId: string; size?: "sm
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       {button}
-      <span role="alert" className="text-tiny text-danger">
+      <span role="alert" className="text-xs text-destructive">
         {(start.error as Error).message}
       </span>
     </span>

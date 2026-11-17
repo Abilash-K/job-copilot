@@ -40,10 +40,9 @@ test("add → score detail → shortlist → mark applied → tracker; applied j
   await applyBtn.click();
   const dialog = page.getByRole("dialog", { name: /Mark as applied/ });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: /Channel/ }).click();
-  await page.getByRole("option", { name: "LinkedIn" }).click();
+  await dialog.getByLabel("Channel").selectOption("LinkedIn");
   await expect(page.getByRole("listbox")).toBeHidden();
-  await expect(dialog.getByRole("button", { name: /Channel/ })).toContainText("LinkedIn");
+  await expect(dialog.getByLabel("Channel")).toHaveValue("LinkedIn");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 }); // waits out the close animation
   expect(jobs[0]!.status).toBe("applied");

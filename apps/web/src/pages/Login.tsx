@@ -1,9 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Divider, Input, Tab, Tabs } from "@heroui/react";
 import { ArrowLeft, Mail } from "lucide-react";
 import { AuthLayout, PasswordInput } from "@/components/AuthLayout";
 import { authErrorMessage } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Notice } from "@/components/app/Notice";
+import { TextField } from "@/components/app/Field";
 
 type Mode = "signin" | "signup" | "forgot";
 const GOOGLE = import.meta.env.VITE_AUTH_GOOGLE === "true";
@@ -100,18 +104,16 @@ export function Login() {
   }
 
   const emailField = (
-    <Input
+    <TextField
       label="Email"
-      labelPlacement="outside"
       type="email"
       inputMode="email"
       autoComplete="email"
       placeholder="you@example.com"
-      variant="bordered"
-      isRequired
+      required
       value={email}
       onValueChange={setEmail}
-      startContent={<Mail size={16} className="text-default-400" />}
+      startIcon={<Mail size={16} className="text-muted-foreground" />}
     />
   );
 
@@ -120,17 +122,13 @@ export function Login() {
       <AuthLayout title="Reset password" subtitle="We'll email you a link to set a new password.">
         <form onSubmit={submit} className="flex flex-col gap-4">
           {emailField}
-          {notice && <Alert role="status" color="success" variant="faded" description={notice} />}
-          {error && <Alert color="danger" variant="faded" description={error} />}
-          <Button type="submit" color="primary" fullWidth className="font-medium" isLoading={busy}>
+          {notice && <Notice role="status" tone="success" description={notice} />}
+          {error && <Notice tone="danger" description={error} />}
+          <Button type="submit" className="font-medium w-full" loading={busy}>
             Send reset link
           </Button>
-          <Button
-            variant="light"
-            fullWidth
-            startContent={<ArrowLeft size={16} />}
-            onPress={() => switchMode("signin")}
-          >
+          <Button variant="ghost" onClick={() => switchMode("signin")} className="w-full">
+            <ArrowLeft size={16} />
             Back to sign in
           </Button>
         </form>
@@ -142,34 +140,29 @@ export function Login() {
       title="Job Hunt Copilot"
       subtitle={mode === "signin" ? "Welcome back. Sign in to continue." : "Create your account."}
     >
-      <Tabs
-        aria-label="Sign in or create account"
-        fullWidth
-        selectedKey={mode}
-        onSelectionChange={(k) => switchMode(k as Mode)}
-        classNames={{ base: "mb-5" }}
-      >
-        <Tab key="signin" title="Sign in" />
-        <Tab key="signup" title="Create account" />
+      <Tabs value={mode} onValueChange={(k) => switchMode(k as Mode)} className="mb-5">
+        <TabsList aria-label="Sign in or create account" className="w-full">
+          <TabsTrigger value="signin">Sign in</TabsTrigger>
+          <TabsTrigger value="signup">Create account</TabsTrigger>
+        </TabsList>
       </Tabs>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {emailField}
         <div className="relative">
           <PasswordInput
             label="Password"
-            isRequired
+            required
             autoComplete={mode === "signin" ? "current-password" : "new-password"}
             value={password}
             onValueChange={setPassword}
             description={mode === "signup" ? `At least ${MIN_PASSWORD} characters` : undefined}
-            isInvalid={submitted && tooShort}
-            errorMessage={`Use at least ${MIN_PASSWORD} characters`}
+            error={submitted && tooShort ? `Use at least ${MIN_PASSWORD} characters` : undefined}
           />
           {mode === "signin" && (
             <button
               type="button"
               onClick={() => switchMode("forgot")}
-              className="absolute top-0 right-0 text-small text-primary hover:underline"
+              className="absolute top-0 right-0 text-sm text-primary hover:underline"
             >
               Forgot password?
             </button>
@@ -178,27 +171,27 @@ export function Login() {
         {mode === "signup" && (
           <PasswordInput
             label="Confirm password"
-            isRequired
+            required
             autoComplete="new-password"
             value={confirm}
             onValueChange={setConfirm}
-            isInvalid={submitted && mismatch}
-            errorMessage="Passwords don't match"
+            error={submitted && mismatch ? "Passwords don't match" : undefined}
           />
         )}
-        {notice && <Alert role="status" color="success" variant="faded" description={notice} />}
-        {error && <Alert color="danger" variant="faded" description={error} />}
-        <Button type="submit" color="primary" fullWidth className="font-medium" isLoading={busy}>
+        {notice && <Notice role="status" tone="success" description={notice} />}
+        {error && <Notice tone="danger" description={error} />}
+        <Button type="submit" className="font-medium w-full" loading={busy}>
           {mode === "signin" ? "Sign in" : "Create account"}
         </Button>
         {GOOGLE && (
           <>
-            <div className="flex items-center gap-3 text-tiny text-default-400">
-              <Divider className="flex-1" />
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <Separator className="flex-1" />
               or
-              <Divider className="flex-1" />
+              <Separator className="flex-1" />
             </div>
-            <Button variant="bordered" fullWidth startContent={<GoogleIcon />} onPress={google}>
+            <Button variant="outline" onClick={google} className="w-full">
+              <GoogleIcon />
               Continue with Google
             </Button>
           </>

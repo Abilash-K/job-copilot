@@ -6,18 +6,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Alert,
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  Chip,
-  Divider,
-  Spinner,
-  Textarea,
-} from "@heroui/react";
-import {
   ArrowRight,
+  Loader2,
   CircleAlert,
   CircleCheck,
   Copy,
@@ -42,6 +32,12 @@ import {
   type DocumentRow,
   type TailorRun,
 } from "@/lib/tailor";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { Notice } from "@/components/app/Notice";
+import { TextAreaField } from "@/components/app/Field";
 
 const pct = (v: number | null | undefined) => (v == null ? "–" : `${Math.round(v * 100)}%`);
 
@@ -57,13 +53,13 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <Card shadow="sm">
-      <CardHeader className="flex-wrap gap-2 px-5 pt-5 pb-0">
+    <Card className="gap-0 py-0">
+      <CardHeader className="flex items-center p-3 flex-wrap gap-2 px-5 pt-5 pb-0">
         {icon}
-        <h2 className="text-medium font-semibold text-foreground">{title}</h2>
+        <h2 className="text-base font-semibold text-foreground">{title}</h2>
         {actions && <div className="ml-auto flex flex-wrap gap-2">{actions}</div>}
       </CardHeader>
-      <CardBody className="px-5 pt-4 pb-5">{children}</CardBody>
+      <CardContent className="flex flex-col p-3 px-5 pt-4 pb-5">{children}</CardContent>
     </Card>
   );
 }
@@ -101,19 +97,17 @@ function RunStatus({ run, jobId }: { run: TailorRun; jobId: string }) {
   const step = p?.step ?? run.status;
   if (run.status === "queued" || run.status === "running")
     return (
-      <Alert
-        color="secondary"
-        variant="faded"
-        icon={<Spinner size="sm" color="secondary" />}
+      <Notice
+        tone="default"
+        icon={<Loader2 className="animate-spin" />}
         title="Tailoring in progress"
         description={`${stepLabel(step)}. This usually takes 3–5 minutes; the page updates by itself.`}
       />
     );
   if (step === "failed" || run.status === "failed")
     return (
-      <Alert
-        color="danger"
-        variant="faded"
+      <Notice
+        tone="danger"
         title="The last tailoring run failed"
         description={p?.error ?? run.log?.split("\n").slice(-1)[0] ?? "Unknown error"}
       />
@@ -143,12 +137,12 @@ function BeforeAfter({ cv }: { cv: DocumentRow }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2" aria-label="Before and after">
       {rows.map(([label, b, a, up]) => (
-        <div key={label} className="rounded-medium bg-default-100 px-4 py-3">
-          <p className="text-tiny text-default-500">{label}</p>
-          <p className="mt-1 flex items-center gap-2 text-large font-semibold text-foreground">
-            <span className="text-default-500">{b}</span>
-            <ArrowRight size={16} className="text-default-400" aria-label="to" />
-            <span className={up ? "text-success" : "text-danger"}>{a}</span>
+        <div key={label} className="rounded-md bg-muted px-4 py-3">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className="mt-1 flex items-center gap-2 text-lg font-semibold text-foreground">
+            <span className="text-muted-foreground">{b}</span>
+            <ArrowRight size={16} className="text-muted-foreground" aria-label="to" />
+            <span className={up ? "text-success" : "text-destructive"}>{a}</span>
           </p>
         </div>
       ))}
@@ -160,24 +154,22 @@ function EditItem({ e }: { e: AuditedEdit }) {
   const oldText = latexToText(e.old);
   const newText = latexToText(e.new);
   return (
-    <li className="flex flex-col gap-2 rounded-medium border-small border-default-200 p-3">
+    <li className="flex flex-col gap-2 rounded-md border border-border p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Chip size="sm" variant="flat">
-          {e.zone.replace(/_/g, " ")}
-        </Chip>
-        {e.reason && <span className="text-tiny text-default-500">{e.reason}</span>}
+        <Badge variant="secondary">{e.zone.replace(/_/g, " ")}</Badge>
+        {e.reason && <span className="text-xs text-muted-foreground">{e.reason}</span>}
       </div>
       {oldText && (
-        <p className="text-small break-words text-danger-600 line-through decoration-danger/60">
+        <p className="text-sm break-words text-destructive line-through decoration-danger/60">
           {oldText}
         </p>
       )}
       {newText ? (
-        <p className="text-small break-words text-success-700 dark:text-success-500">{newText}</p>
+        <p className="text-sm break-words text-success dark:text-success">{newText}</p>
       ) : (
-        <p className="text-small text-default-500 italic">Removed</p>
+        <p className="text-sm text-muted-foreground italic">Removed</p>
       )}
-      <blockquote className="flex gap-2 rounded-small bg-default-100 px-3 py-2 text-tiny text-default-600">
+      <blockquote className="flex gap-2 rounded-sm bg-muted px-3 py-2 text-xs text-foreground/75">
         <Quote size={12} className="mt-0.5 shrink-0" aria-hidden />
         <span>
           <span className="font-medium">From your resume: </span>
@@ -196,31 +188,27 @@ function CvSection({ cv, title }: { cv: DocumentRow; title: string }) {
     <>
       <Panel
         title="Tailored resume"
-        icon={<FileText size={18} className="text-secondary" />}
+        icon={<FileText size={18} className="text-violet-600 dark:text-violet-400" />}
         actions={
           cv.pdf_path && (
             <>
-              <Button
-                size="sm"
-                color="primary"
-                startContent={<ExternalLink size={14} />}
-                onPress={() => openFile(cv.pdf_path!)}
-              >
+              <Button size="sm" onClick={() => openFile(cv.pdf_path!)}>
+                <ExternalLink size={14} />
                 View PDF
               </Button>
               <Button
+                variant="secondary"
                 size="sm"
-                variant="flat"
-                startContent={<Download size={14} />}
-                onPress={() => openFile(cv.pdf_path!, `${title} - CV.pdf`)}
+                onClick={() => openFile(cv.pdf_path!, `${title} - CV.pdf`)}
               >
+                <Download size={14} />
                 Download PDF
               </Button>
               {cv.tex_path && (
                 <Button
+                  variant="ghost"
                   size="sm"
-                  variant="light"
-                  onPress={() => openFile(cv.tex_path!, `${title} - CV.tex`)}
+                  onClick={() => openFile(cv.tex_path!, `${title} - CV.tex`)}
                 >
                   .tex
                 </Button>
@@ -230,25 +218,21 @@ function CvSection({ cv, title }: { cv: DocumentRow; title: string }) {
         }
       >
         <div className="flex flex-col gap-4">
-          <p className="text-tiny text-default-400">
+          <p className="text-xs text-muted-foreground">
             Version {cv.version} · {ago(cv.created_at)} · {cv.layout_report?.pages ?? 1} page
             {cv.layout_report?.trims ? ` · trimmed ${cv.layout_report.trims}×` : ""}
           </p>
           <BeforeAfter cv={cv} />
           {ats && (
             <div className="flex flex-col gap-1.5">
-              <Chip
-                size="sm"
-                variant="flat"
-                color={ats.ok ? "success" : "danger"}
-                startContent={<ShieldCheck size={14} className="ml-1" />}
-              >
+              <Badge variant={ats.ok ? "success" : "danger"}>
+                <ShieldCheck size={14} className="ml-1" />
                 ATS text check {ats.ok ? "passed" : "found problems"}
-              </Chip>
+              </Badge>
               {[...ats.problems, ...ats.warnings].map((p) => (
                 <p
                   key={p}
-                  className={`text-tiny ${ats.problems.includes(p) ? "text-danger" : "text-default-500"}`}
+                  className={`text-xs ${ats.problems.includes(p) ? "text-destructive" : "text-muted-foreground"}`}
                 >
                   {p}
                 </p>
@@ -256,7 +240,7 @@ function CvSection({ cv, title }: { cv: DocumentRow; title: string }) {
             </div>
           )}
           {(cv.report?.warnings ?? []).map((w) => (
-            <Alert key={w} color="warning" variant="faded" description={w} />
+            <Notice key={w} tone="warning" description={w} />
           ))}
         </div>
       </Panel>
@@ -269,27 +253,27 @@ function CvSection({ cv, title }: { cv: DocumentRow; title: string }) {
             ))}
           </ul>
         ) : (
-          <p className="text-small text-default-500">
+          <p className="text-sm text-muted-foreground">
             No grounded edits: the resume is your master resume unchanged.
           </p>
         )}
       </Panel>
 
-      <Panel title="Gaps (not added)" icon={<CircleAlert size={18} className="text-danger" />}>
+      <Panel title="Gaps (not added)" icon={<CircleAlert size={18} className="text-destructive" />}>
         {gaps.length ? (
-          <ul className="flex flex-col gap-2 text-small">
+          <ul className="flex flex-col gap-2 text-sm">
             {gaps.map((g) => (
               <li key={g.text} className="flex gap-2">
-                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-danger" />
+                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-destructive" />
                 <span className="min-w-0 break-words">
                   <span className="font-medium text-foreground">{g.text}</span>
-                  <span className="block text-tiny text-default-500">{g.why}</span>
+                  <span className="block text-xs text-muted-foreground">{g.why}</span>
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="flex items-center gap-2 text-small text-default-500">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <CircleCheck size={16} className="text-success" /> Nothing was left out.
           </p>
         )}
@@ -322,24 +306,20 @@ function CoverSection({ doc, jobId, title }: { doc: DocumentRow; jobId: string; 
   return (
     <Panel
       title="Cover letter"
-      icon={<FileText size={18} className="text-secondary" />}
+      icon={<FileText size={18} className="text-violet-600 dark:text-violet-400" />}
       actions={
         doc.pdf_path && (
           <>
-            <Button
-              size="sm"
-              variant="flat"
-              startContent={<ExternalLink size={14} />}
-              onPress={() => openFile(doc.pdf_path!)}
-            >
+            <Button variant="secondary" size="sm" onClick={() => openFile(doc.pdf_path!)}>
+              <ExternalLink size={14} />
               View PDF
             </Button>
             <Button
+              variant="secondary"
               size="sm"
-              variant="flat"
-              startContent={<Download size={14} />}
-              onPress={() => openFile(doc.pdf_path!, `${title} - Cover letter.pdf`)}
+              onClick={() => openFile(doc.pdf_path!, `${title} - Cover letter.pdf`)}
             >
+              <Download size={14} />
               Download PDF
             </Button>
           </>
@@ -347,56 +327,51 @@ function CoverSection({ doc, jobId, title }: { doc: DocumentRow; jobId: string; 
       }
     >
       <div className="flex flex-col gap-3">
-        <Textarea
-          aria-label="Cover letter text"
+        <TextAreaField
           value={text}
           onValueChange={setText}
-          minRows={10}
-          maxRows={30}
-          variant="bordered"
+          rows={10}
           description={`${words} words · edits here are for copy-paste; Regenerate rebuilds the PDF.`}
+          label="Cover letter text"
+          hideLabel
         />
         <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            color="primary"
-            startContent={<Copy size={14} />}
-            onPress={() => void copy()}
-          >
+          <Button size="sm" onClick={() => void copy()}>
+            <Copy size={14} />
             {copied ? "Copied" : "Copy cover letter"}
           </Button>
           <Button
+            variant="secondary"
             size="sm"
-            variant="flat"
-            isDisabled={!dirty}
-            isLoading={save.isPending}
-            startContent={save.isPending ? null : <Save size={14} />}
-            onPress={() => save.mutate()}
+            disabled={!dirty}
+            loading={save.isPending}
+            onClick={() => save.mutate()}
           >
+            {save.isPending ? null : <Save size={14} />}
             Save text
           </Button>
           <Button
+            variant="ghost"
             size="sm"
-            variant="light"
-            isLoading={regen.isPending}
-            startContent={regen.isPending ? null : <RefreshCw size={14} />}
-            onPress={() => regen.mutate()}
+            loading={regen.isPending}
+            onClick={() => regen.mutate()}
           >
+            {regen.isPending ? null : <RefreshCw size={14} />}
             Regenerate
           </Button>
         </div>
-        {save.error && <Alert color="danger" description={(save.error as Error).message} />}
-        {regen.error && <Alert color="danger" description={(regen.error as Error).message} />}
+        {save.error && <Notice tone="danger" description={(save.error as Error).message} />}
+        {regen.error && <Notice tone="danger" description={(regen.error as Error).message} />}
         {removed.length > 0 && (
           <>
-            <Divider />
-            <p className="text-tiny font-medium text-default-500">
+            <Separator />
+            <p className="text-xs font-medium text-muted-foreground">
               Removed because your resume doesn't support them:
             </p>
-            <ul className="flex flex-col gap-1 text-tiny text-default-500">
+            <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
               {removed.map((r) => (
                 <li key={r.text}>
-                  “{r.text}” <span className="text-default-400">({r.why})</span>
+                  “{r.text}” <span className="text-muted-foreground">({r.why})</span>
                 </li>
               ))}
             </ul>
@@ -425,29 +400,26 @@ export function TailoredPanel({
   return (
     <div className="flex flex-col gap-4">
       {run.data && <RunStatus run={run.data} jobId={jobId} />}
-      {start.error && <Alert color="danger" description={(start.error as Error).message} />}
+      {start.error && <Notice tone="danger" description={(start.error as Error).message} />}
       {!cv && !cover ? (
         !active && (
-          <Card shadow="sm">
-            <CardBody className="items-start gap-3 p-5">
-              <h2 className="text-medium font-semibold text-foreground">
-                No tailored documents yet
-              </h2>
-              <p className="text-small text-default-600">
+          <Card className="gap-0 py-0">
+            <CardContent className="flex flex-col p-3 items-start gap-3 p-5">
+              <h2 className="text-base font-semibold text-foreground">No tailored documents yet</h2>
+              <p className="text-sm text-foreground/75">
                 Tailoring rewords, reorders and trims the editable zones of your master resume for
                 this posting, checks every change against the resume itself, compiles a one-page PDF
                 and writes a cover letter. Anything the posting asks for that your resume doesn't
                 show is listed as a gap, never added.
               </p>
               <Button
-                color="secondary"
-                isLoading={start.isPending}
-                startContent={start.isPending ? null : <Wand2 size={16} />}
-                onPress={() => start.mutate(undefined, { onSuccess: () => void run.refetch() })}
+                loading={start.isPending}
+                onClick={() => start.mutate(undefined, { onSuccess: () => void run.refetch() })}
               >
+                {start.isPending ? null : <Wand2 size={16} />}
                 Tailor resume and cover letter
               </Button>
-            </CardBody>
+            </CardContent>
           </Card>
         )
       ) : (

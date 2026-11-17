@@ -1,6 +1,6 @@
-import { Chip, CircularProgress } from "@heroui/react";
-
-type Tone = "success" | "primary" | "warning" | "danger" | "default";
+import { cn } from "cn";
+import { Badge } from "@/components/ui/badge";
+import { badgeVariant, type Tone } from "./app/tone";
 
 /** Colour bands follow the upstream verdict thresholds (75 / 60 / 45). */
 export function scoreTone(score: number | null | undefined): Tone {
@@ -18,12 +18,22 @@ export function verdictTone(verdict: string): Tone {
   return "danger";
 }
 
-const SIZES = {
-  sm: { svg: "size-11", value: "text-small" },
-  md: { svg: "size-14", value: "text-medium" },
-  lg: { svg: "size-24", value: "text-2xl" },
+const STROKE: Record<Tone, string> = {
+  success: "stroke-success",
+  primary: "stroke-primary",
+  warning: "stroke-warning",
+  danger: "stroke-destructive",
+  secondary: "stroke-muted-foreground",
+  default: "stroke-muted-foreground",
 };
 
+const SIZES = {
+  sm: { box: "size-11", value: "text-sm" },
+  md: { box: "size-14", value: "text-base" },
+  lg: { box: "size-24", value: "text-2xl" },
+};
+
+/** Score ring (0–100): SVG arc in the score's tone, number in the middle. */
 export function ScoreCircle({
   score,
   size = "md",
@@ -31,33 +41,45 @@ export function ScoreCircle({
   score: number | null;
   size?: keyof typeof SIZES;
 }) {
+  const r = 15.5;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, score ?? 0));
   return (
-    <CircularProgress
+    <div
+      role="progressbar"
       aria-label={score === null ? "Not scored yet" : `Score ${score} of 100`}
-      value={score ?? 0}
-      color={scoreTone(score)}
-      showValueLabel
-      valueLabel={score ?? "–"}
-      strokeWidth={size === "lg" ? 3 : size === "sm" ? 3 : 3.5}
-      classNames={{
-        base: "shrink-0",
-        svg: `${SIZES[size].svg} drop-shadow-sm`,
-        track: "stroke-default-200/70",
-        value: `${SIZES[size].value} font-semibold text-foreground`,
-      }}
-    />
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={score ?? undefined}
+      className={cn("relative grid shrink-0 place-items-center", SIZES[size].box)}
+    >
+      <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3" className="stroke-muted" />
+        <circle
+          cx="18"
+          cy="18"
+          r={r}
+          fill="none"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={`${(v / 100) * c} ${c}`}
+          className={STROKE[scoreTone(score)]}
+        />
+      </svg>
+      <span className={cn("font-semibold text-foreground tabular-nums", SIZES[size].value)}>
+        {score ?? "–"}
+      </span>
+    </div>
   );
 }
 
 export function VerdictChip({ verdict, size = "sm" }: { verdict: string; size?: "sm" | "md" }) {
   return (
-    <Chip
-      size={size}
-      variant="flat"
-      color={verdictTone(verdict)}
-      classNames={{ content: "font-medium" }}
+    <Badge
+      variant={badgeVariant(verdictTone(verdict))}
+      className={size === "md" ? "px-2.5 py-1 text-sm" : undefined}
     >
       {verdict}
-    </Chip>
+    </Badge>
   );
 }

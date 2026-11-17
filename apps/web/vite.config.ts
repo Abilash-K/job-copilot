@@ -7,20 +7,12 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   envDir: "../..",
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  // Pre-bundle HeroUI up front (incl. its lazily imported animation features) so the dev server
-  // never re-optimizes and force-reloads the page mid-session (it made e2e runs flaky).
-  optimizeDeps: {
-    include: [
-      "@heroui/react",
-      "@heroui/react > @heroui/dom-animation",
-      "@internationalized/date",
-      "framer-motion",
-      "lucide-react",
-    ],
-  },
+  // Pre-bundle the UI deps up front so the dev server never re-optimizes and force-reloads the page
+  // mid-session (it made e2e runs flaky).
+  optimizeDeps: { include: ["radix-ui", "lucide-react", "cn", "class-variance-authority"] },
   build: {
-    // No manualChunks: a hand-written split put `react` and HeroUI in different chunks with a circular
-    // import, so HeroUI ran before React existed ("reading 'createContext'") — a blank page in production.
+    // No manualChunks: a hand-written split once put `react` and the UI library in different chunks
+    // with a circular import (a blank page in production). One chunk is fine at this size.
     chunkSizeWarningLimit: 1200,
   },
 });

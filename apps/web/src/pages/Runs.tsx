@@ -1,18 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import {
-  Accordion,
-  AccordionItem,
-  Alert,
-  Button,
-  Card,
-  CardBody,
-  Chip,
-  Progress,
-  Tooltip,
-} from "@heroui/react";
 import { Activity, Coins, Cpu, RefreshCw } from "lucide-react";
 import { parseSettings } from "@jc/core/browser";
+import { Meter } from "@/components/app/Meter";
 import { PageHeader } from "@/components/PageHeader";
 import { FetchNowButton, useFetchNow } from "@/components/FetchNow";
 import { SectionCard } from "@/components/SectionCard";
@@ -33,8 +23,20 @@ import {
   type RunRow,
   type SourceHealth,
 } from "@/lib/ops";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Notice } from "@/components/app/Notice";
+import { Tip } from "@/components/app/Tip";
+import { badgeVariant, type Tone } from "@/components/app/tone";
 
-const STATUS_COLOR: Record<string, "success" | "warning" | "danger" | "default" | "primary"> = {
+const STATUS_COLOR: Record<string, Tone> = {
   ok: "success",
   degraded: "warning",
   blocked_in_cloud: "danger",
@@ -81,62 +83,61 @@ function HealthCard({
   const bad = Math.max(h.consecutive_errors ?? 0, h.consecutive_empty ?? 0);
   return (
     <Card
-      shadow="sm"
-      className={red ? "border border-danger-300" : ""}
+      className={`gap-0 py-0 ${red ? "border border-destructive/50" : ""}`}
       data-testid={`source-${h.source}`}
     >
-      <CardBody className="gap-2 p-4">
+      <CardContent className="flex flex-col p-3 gap-2 p-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-small font-semibold text-foreground">
+          <p className="truncate text-sm font-semibold text-foreground">
             {SOURCE_NAMES[h.source] ?? h.source}
           </p>
           <div className="flex shrink-0 items-center gap-1">
             {red && (
-              <Chip size="sm" color="danger" variant="solid" aria-label="Needs attention">
+              <Badge variant="destructive" aria-label="Needs attention">
                 {status === "schema_mismatch"
                   ? "Swap actor"
                   : status === "blocked_in_cloud"
                     ? "Blocked"
                     : `${bad} bad runs`}
-              </Chip>
+              </Badge>
             )}
-            <Chip size="sm" variant="flat" color={STATUS_COLOR[status] ?? "default"}>
+            <Badge variant={badgeVariant(STATUS_COLOR[status] ?? "default")}>
               {STATUS_LABEL[status] ?? status.replace(/_/g, " ")}
-            </Chip>
+            </Badge>
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-tiny">
-          <dt className="text-default-500">Last success</dt>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+          <dt className="text-muted-foreground">Last success</dt>
           <dd className="text-right text-foreground">
             {h.last_success_at ? ago(h.last_success_at) : "never"}
           </dd>
-          <dt className="text-default-500">Items this week</dt>
+          <dt className="text-muted-foreground">Items this week</dt>
           <dd className="text-right text-foreground">{h.itemsThisWeek}</dd>
           {spend !== undefined && (
             <>
-              <dt className="text-default-500">Apify spend (month)</dt>
+              <dt className="text-muted-foreground">Apify spend (month)</dt>
               <dd className="text-right text-foreground">${spend.toFixed(3)}</dd>
             </>
           )}
         </dl>
         {h.last_error && enabled && (
-          <Tooltip content={h.last_error} className="max-w-sm">
-            <p className="truncate text-tiny text-danger">{h.last_error}</p>
-          </Tooltip>
+          <Tip content={h.last_error} className="max-w-sm">
+            <p className="truncate text-xs text-destructive">{h.last_error}</p>
+          </Tip>
         )}
         {standby && (
-          <p className="text-tiny text-default-600">
+          <p className="text-xs text-foreground/75">
             Runs automatically when LinkedIn is blocked from the cloud.
           </p>
         )}
         {status === "blocked_in_cloud" && (
-          <p className="text-tiny text-default-600">
+          <p className="text-xs text-foreground/75">
             The Apify LinkedIn backup takes over automatically (if switched on). Or run it from
-            home: <code className="text-tiny">pnpm runner fetch --source linkedin</code>
+            home: <code className="text-xs">pnpm runner fetch --source linkedin</code>
           </p>
         )}
         {h.source.startsWith("apify-") && (status === "schema_mismatch" || red) && (
-          <p className="text-tiny text-default-600">
+          <p className="text-xs text-foreground/75">
             {status === "schema_mismatch"
               ? "This actor's output no longer matches. "
               : "This actor keeps failing. "}
@@ -146,7 +147,7 @@ function HealthCard({
             (see docs/apify-actor-report.md for the runner-up).
           </p>
         )}
-      </CardBody>
+      </CardContent>
     </Card>
   );
 }
@@ -155,21 +156,21 @@ function RunItemTitle({ r }: { r: RunRow }) {
   const s = r.stats ?? {};
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Chip size="sm" variant="flat" color={STATUS_COLOR[r.status] ?? "default"}>
+      <Badge variant={badgeVariant(STATUS_COLOR[r.status] ?? "default")}>
         {STATUS_LABEL[r.status] ?? r.status}
-      </Chip>
-      <span className="text-small text-foreground">
+      </Badge>
+      <span className="text-sm text-foreground">
         {(r.sources ?? []).map((x) => SOURCE_NAMES[x] ?? x).join(", ") || r.kind}
       </span>
-      <span className="text-tiny text-default-500">
+      <span className="text-xs text-muted-foreground">
         {r.trigger} · {ago(r.started_at)}
       </span>
       {r.status !== "queued" && (
-        <span className="text-tiny text-default-500">
+        <span className="text-xs text-muted-foreground">
           · {s.fetched ?? 0} fetched · {s.new ?? 0} new · {s.dupes ?? 0} dupes · {s.filtered ?? 0}{" "}
           filtered · {s.scored ?? 0} scored
           {(s.errors?.length ?? 0) > 0 && (
-            <span className="text-danger"> · {s.errors!.length} errors</span>
+            <span className="text-destructive"> · {s.errors!.length} errors</span>
           )}
         </span>
       )}
@@ -204,28 +205,28 @@ export function Runs() {
       />
       <div className="flex flex-col gap-6">
         {apifyPaused && (
-          <Alert color="warning" title="Apify budget reached">
+          <Notice tone="warning" title="Apify budget reached">
             Naukri, Indeed and Wellfound are paused until {nextMonth()}. Free sources keep running.
-          </Alert>
+          </Notice>
         )}
         {red.length > 0 && (
-          <Alert
-            color="danger"
+          <Notice
+            tone="danger"
             title={`${red.length} ${red.length > 1 ? "sources need" : "source needs"} attention`}
           >
             {red.map((h) => SOURCE_NAMES[h.source] ?? h.source).join(", ")}: no results or errors{" "}
             {RED_AFTER} runs in a row, blocked, or the actor's output changed. Other sources keep
             running.
-          </Alert>
+          </Notice>
         )}
         {fetch.isSuccess && (
-          <Alert color="success" title="Fetch started">
+          <Notice tone="success" title="Fetch started">
             Results stream in below within a few minutes.{notes.length > 0 && ` ${notes.join(" ")}`}
-          </Alert>
+          </Notice>
         )}
         {fetch.error && (
-          <Alert
-            color="danger"
+          <Notice
+            tone="danger"
             title="Couldn't start a fetch"
             description={(fetch.error as Error).message}
           />
@@ -236,35 +237,37 @@ export function Runs() {
             icon={<Coins size={18} />}
             title={`Apify spend · ${spend.data?.month ?? ""}`}
           >
-            <Progress
+            <Meter
+              size="md"
               aria-label="Apify budget used"
               value={Math.min(100, (spent / Math.max(cap, 0.01)) * 100)}
-              color={spent / cap > 0.8 ? "warning" : "primary"}
+              tone={spent / cap > 0.8 ? "warning" : "primary"}
               label={`$${spent.toFixed(2)} of $${cap.toFixed(2)}`}
-              showValueLabel
+              valueLabel={`${Math.round(Math.min(100, (spent / Math.max(cap, 0.01)) * 100))}%`}
             />
-            <p className="text-tiny text-default-500">
+            <p className="text-xs text-muted-foreground">
               Remaining ${Math.max(0, cap - spent).toFixed(2)} · projected month-end $
               {(spend.data?.projected ?? 0).toFixed(2)}
             </p>
             {Object.keys(spend.data?.bySource ?? {}).length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {Object.entries(spend.data!.bySource).map(([k, v]) => (
-                  <Chip key={k} size="sm" variant="flat">
+                  <Badge variant="secondary" key={k}>
                     {SOURCE_NAMES[k] ?? k}: ${v.toFixed(3)}
-                  </Chip>
+                  </Badge>
                 ))}
               </div>
             )}
           </SectionCard>
           <SectionCard icon={<Cpu size={18} />} title="Free-model requests today">
-            <Progress
+            <Meter
+              size="md"
               aria-label="LLM requests used today"
               value={Math.min(100, ((llm.data ?? 0) / s.dailyLlmRequests) * 100)}
               label={`${llm.data ?? 0} of ${s.dailyLlmRequests}`}
-              showValueLabel
+              valueLabel={`${Math.round(Math.min(100, ((llm.data ?? 0) / s.dailyLlmRequests) * 100))}%`}
             />
-            <p className="text-tiny text-default-500">
+            <p className="text-xs text-muted-foreground">
               Jobs are scored {s.llmBatchSize} per request. When the budget runs out, the rest wait
               in Inbox → Waiting until tomorrow.
             </p>
@@ -272,10 +275,10 @@ export function Runs() {
         </div>
 
         <section aria-labelledby="health-h">
-          <h2 id="health-h" className="mb-3 text-medium font-semibold">
+          <h2 id="health-h" className="mb-3 text-base font-semibold">
             Sources
           </h2>
-          <p className="-mt-2 mb-3 text-tiny text-default-500">
+          <p className="-mt-2 mb-3 text-xs text-muted-foreground">
             A source turns red after {RED_AFTER} runs in a row with no results or errors. One source
             failing never stops the others.
           </p>
@@ -303,15 +306,11 @@ export function Runs() {
 
         <section aria-labelledby="runs-h">
           <div className="mb-3 flex items-center justify-between">
-            <h2 id="runs-h" className="text-medium font-semibold">
+            <h2 id="runs-h" className="text-base font-semibold">
               History
             </h2>
-            <Button
-              size="sm"
-              variant="light"
-              startContent={<RefreshCw size={14} />}
-              onPress={() => runs.refetch()}
-            >
+            <Button variant="ghost" size="sm" onClick={() => runs.refetch()}>
+              <RefreshCw size={14} />
               Refresh
             </Button>
           </div>
@@ -324,20 +323,19 @@ export function Runs() {
               Press Fetch now, or wait for the next scheduled run.
             </EmptyState>
           ) : (
-            <Card shadow="sm">
-              <CardBody className="p-1">
-                <Accordion selectionMode="multiple" aria-label="Run history">
+            <Card className="gap-0 py-0">
+              <CardContent className="flex flex-col p-3 p-1">
+                <Accordion type="multiple" aria-label="Run history" className="px-3">
                   {runs.data.map((r) => (
-                    <AccordionItem
-                      key={r.id}
-                      aria-label={`Run ${r.id}`}
-                      title={<RunItemTitle r={r} />}
-                    >
-                      <div className="flex flex-col gap-3 px-2 pb-2">
+                    <AccordionItem key={r.id} value={r.id}>
+                      <AccordionTrigger aria-label={`Run ${r.id}`} className="hover:no-underline">
+                        <RunItemTitle r={r} />
+                      </AccordionTrigger>
+                      <AccordionContent className="flex flex-col gap-3 px-1">
                         {r.progress && Object.keys(r.progress).length > 0 && (
                           <div className="overflow-x-auto">
-                            <table className="w-full text-tiny">
-                              <thead className="text-default-500">
+                            <table className="w-full text-xs">
+                              <thead className="text-muted-foreground">
                                 <tr>
                                   <th className="py-1 text-left font-medium">Source</th>
                                   <th className="text-right font-medium">Fetched</th>
@@ -349,16 +347,16 @@ export function Runs() {
                               </thead>
                               <tbody>
                                 {Object.entries(r.progress).map(([src, p]) => (
-                                  <tr key={src} className="border-t border-divider">
+                                  <tr key={src} className="border-t border-border">
                                     <td className="py-1">{SOURCE_NAMES[src] ?? src}</td>
                                     <td className="text-right">{p.fetched}</td>
                                     <td className="text-right">{p.new}</td>
                                     <td className="text-right">{p.dupes}</td>
                                     <td className="text-right">{p.filtered}</td>
-                                    <td className="pl-3 text-default-500">
+                                    <td className="pl-3 text-muted-foreground">
                                       {p.skipped ??
                                         (p.errors.length ? (
-                                          <span className="text-danger">{p.errors[0]}</span>
+                                          <span className="text-destructive">{p.errors[0]}</span>
                                         ) : (
                                           ""
                                         ))}
@@ -370,15 +368,15 @@ export function Runs() {
                           </div>
                         )}
                         {r.log && (
-                          <pre className="max-h-48 overflow-auto rounded-medium bg-default-100 p-2 text-tiny whitespace-pre-wrap">
+                          <pre className="max-h-48 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">
                             {r.log}
                           </pre>
                         )}
-                      </div>
+                      </AccordionContent>
                     </AccordionItem>
                   ))}
                 </Accordion>
-              </CardBody>
+              </CardContent>
             </Card>
           )}
         </section>

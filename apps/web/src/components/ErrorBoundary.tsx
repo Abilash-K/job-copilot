@@ -1,7 +1,7 @@
 import { Component, type ReactNode } from "react";
-import { Button } from "@heroui/react";
 import { TriangleAlert } from "lucide-react";
 import { EmptyState } from "./EmptyState";
+import { Button } from "@/components/ui/button";
 
 /** A page that crashes while rendering shows this instead of a blank screen; the shell stays usable. */
 export class ErrorBoundary extends Component<
@@ -28,10 +28,8 @@ export class ErrorBoundary extends Component<
           title="This page hit a problem"
           action={
             <div className="flex gap-2">
-              <Button color="primary" onPress={() => this.setState({ error: null })}>
-                Try again
-              </Button>
-              <Button variant="flat" onPress={() => window.location.reload()}>
+              <Button onClick={() => this.setState({ error: null })}>Try again</Button>
+              <Button variant="secondary" onClick={() => window.location.reload()}>
                 Reload app
               </Button>
             </div>
