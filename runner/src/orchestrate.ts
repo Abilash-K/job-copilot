@@ -219,6 +219,18 @@ export async function runForUser(opts: {
     .maybeSingle();
   const settings = parseSettings(profile?.filters);
 
+  // Runs left "running"/"queued" by a crashed or timed-out process are marked failed after 30 minutes.
+  await db
+    .from("runs")
+    .update({
+      status: "failed",
+      log: "Stale: the process stopped before finishing (timeout or crash).",
+      finished_at: new Date().toISOString(),
+    })
+    .eq("user_id", userId)
+    .in("status", ["running", "queued"])
+    .lt("started_at", new Date(Date.now() - 30 * 60_000).toISOString());
+
   let runId = opts.runId;
   if (runId) {
     await db

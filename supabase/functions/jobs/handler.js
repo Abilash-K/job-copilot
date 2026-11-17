@@ -5423,19 +5423,28 @@ var SupabaseRepo = class {
     return this.userId ? { ...row, user_id: this.userId } : row;
   }
   async findCandidates(c) {
-    let urlQ = this.db.from("job_sources").select("job_id").eq("url", c.url);
-    if (this.userId) urlQ = urlQ.eq("user_id", this.userId);
-    const byUrl = must(await urlQ);
+    const cols = "id,job_key,fuzzy_key,company,title,posted_at,first_seen,description_hash,status";
     const ors = [
       `job_key.eq.${q(c.jobKey)}`,
       `fuzzy_key.eq.${q(c.fuzzyKey)}`,
       `pair_key.eq.${q(c.pairKey)}`
     ];
     if (c.companyNorm) ors.push(`company_norm.eq.${q(c.companyNorm)}`);
-    if (byUrl.length) ors.push(`id.in.(${[...new Set(byUrl.map((r) => r.job_id))].join(",")})`);
-    let jobsQ = this.db.from("jobs").select("id,job_key,fuzzy_key,company,title,posted_at,first_seen,description_hash,status").or(ors.join(",")).limit(200);
-    if (this.userId) jobsQ = jobsQ.eq("user_id", this.userId);
-    const jobs = must(await jobsQ);
+    let urlQ = this.db.from("job_sources").select("job_id").eq("url", c.url);
+    let jobsQ = this.db.from("jobs").select(cols).or(ors.join(",")).limit(200);
+    if (this.userId) {
+      urlQ = urlQ.eq("user_id", this.userId);
+      jobsQ = jobsQ.eq("user_id", this.userId);
+    }
+    const [urlRes, jobsRes] = await Promise.all([urlQ, jobsQ]);
+    const jobs = must(jobsRes);
+    const missing = [
+      ...new Set(must(urlRes).map((r) => r.job_id))
+    ].filter((id) => !jobs.some((j) => j.id === id));
+    if (missing.length)
+      jobs.push(
+        ...must(await this.db.from("jobs").select(cols).in("id", missing))
+      );
     if (!jobs.length) return [];
     const sightings = must(
       await this.db.from("job_sources").select("job_id,url").in(

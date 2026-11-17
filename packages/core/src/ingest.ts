@@ -3,7 +3,7 @@
  * deterministic pre-filter on title/company/location, then fetch details only for survivors, then the
  * full pre-filter (years, keyword overlap) once the description is known.
  */
-import { decideIngest, normaliseCompany, pairOf } from "./dedupe.js";
+import { canonicalUrl, decideIngest, normaliseCompany, pairOf } from "./dedupe.js";
 import { addJob, type NewJobInput, type Repo } from "./pipeline.js";
 import { DEFAULT_FILTERS, prefilter, type Filters } from "./prefilter.js";
 
@@ -40,10 +40,16 @@ export async function ingestRaw(
       companyNorm: normaliseCompany(input.company),
     });
     const quick = decideIngest({ ...input, description: null }, existing);
-    if (quick.action === "merge" || quick.action === "skip_applied") {
-      const r = await addJob(repo, { ...input, description: null });
-      if (r.outcome === "merged") return { outcome: "duplicate", jobId: r.jobId, locked: r.locked };
-      if (r.outcome === "skipped_applied") return { outcome: "applied" };
+    if (quick.action === "skip_applied") return { outcome: "applied" };
+    if (quick.action === "merge") {
+      // Known job: record the sighting directly (no second lookup, no detail fetch). Status is untouched.
+      await repo.addSighting(quick.jobId, {
+        source: input.source,
+        sourceJobId: input.sourceJobId ?? null,
+        url: canonicalUrl(input.url),
+      });
+      await repo.touchJob(quick.jobId);
+      return { outcome: "duplicate", jobId: quick.jobId, locked: quick.locked };
     }
   }
 
@@ -58,7 +64,7 @@ export async function ingestRaw(
     filters,
   );
   let job = input;
-  if (early.pass && opts.detail && (!input.description || input.description.length < 600)) {
+  if (early.pass && opts.detail && (!input.description || input.description.length < 200)) {
     try {
       const d = await opts.detail();
       if (d.active === false) return { outcome: "closed" };

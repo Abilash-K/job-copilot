@@ -27,23 +27,29 @@ export class SupabaseRepo implements Repo {
     pairKey: string;
     companyNorm: string;
   }) {
-    let urlQ = this.db.from("job_sources").select("job_id").eq("url", c.url);
-    if (this.userId) urlQ = urlQ.eq("user_id", this.userId);
-    const byUrl = must(await urlQ) as { job_id: string }[];
+    const cols = "id,job_key,fuzzy_key,company,title,posted_at,first_seen,description_hash,status";
     const ors = [
       `job_key.eq.${q(c.jobKey)}`,
       `fuzzy_key.eq.${q(c.fuzzyKey)}`,
       `pair_key.eq.${q(c.pairKey)}`,
     ];
     if (c.companyNorm) ors.push(`company_norm.eq.${q(c.companyNorm)}`);
-    if (byUrl.length) ors.push(`id.in.(${[...new Set(byUrl.map((r) => r.job_id))].join(",")})`);
-    let jobsQ = this.db
-      .from("jobs")
-      .select("id,job_key,fuzzy_key,company,title,posted_at,first_seen,description_hash,status")
-      .or(ors.join(","))
-      .limit(200);
-    if (this.userId) jobsQ = jobsQ.eq("user_id", this.userId);
-    const jobs = must(await jobsQ) as Omit<ExistingJob, "urls">[];
+    let urlQ = this.db.from("job_sources").select("job_id").eq("url", c.url);
+    let jobsQ = this.db.from("jobs").select(cols).or(ors.join(",")).limit(200);
+    if (this.userId) {
+      urlQ = urlQ.eq("user_id", this.userId);
+      jobsQ = jobsQ.eq("user_id", this.userId);
+    }
+    // The URL lookup and the key lookup are independent: run them in parallel.
+    const [urlRes, jobsRes] = await Promise.all([urlQ, jobsQ]);
+    const jobs = must(jobsRes) as Omit<ExistingJob, "urls">[];
+    const missing = [
+      ...new Set((must(urlRes) as { job_id: string }[]).map((r) => r.job_id)),
+    ].filter((id) => !jobs.some((j) => j.id === id));
+    if (missing.length)
+      jobs.push(
+        ...(must(await this.db.from("jobs").select(cols).in("id", missing)) as typeof jobs),
+      );
     if (!jobs.length) return [];
     const sightings = must(
       await this.db

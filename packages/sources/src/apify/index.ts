@@ -88,53 +88,76 @@ const MappedSchema = z.object({
 });
 
 export function mapApifyItem(site: ApifySite, item: Item): RawJob {
-  const url = str(
-    pick(item, "url", "jobUrl", "link", "applyUrl", "jdURL", "job_url", "externalApplyLink"),
+  // First alias that yields text. Objects are skipped (so e.g. `company: {name}` falls through to
+  // `company.name`); arrays of strings / {label|name} objects are joined (Naukri/Wellfound locations).
+  const text = (...keys: string[]): string | undefined => {
+    for (const k of keys) {
+      const v = pick(item, k);
+      const s = Array.isArray(v)
+        ? v
+            .map((x) =>
+              x && typeof x === "object"
+                ? str((x as Item).label ?? (x as Item).name ?? (x as Item).city)
+                : str(x),
+            )
+            .filter(Boolean)
+            .join(", ")
+        : str(v);
+      if (s) return s;
+    }
+    return undefined;
+  };
+  const url = text(
+    "url",
+    "jobUrl",
+    "link",
+    "applyUrl",
+    "jdURL",
+    "job_url",
+    "portalUrl",
+    "detailUrl",
+    "externalApplyLink",
   );
-  const title = str(
-    pick(item, "title", "jobTitle", "positionName", "position", "name", "job_title"),
+  const title = text("title", "jobTitle", "positionName", "position", "name", "job_title");
+  const company = text(
+    "company",
+    "companyName",
+    "company.name",
+    "employer",
+    "employer.name",
+    "company_name",
+    "hiringOrganization.name",
   );
-  const company = str(
-    pick(
-      item,
-      "company",
-      "companyName",
-      "company.name",
-      "employer",
-      "company_name",
-      "hiringOrganization.name",
-    ),
+  const location = text(
+    "location",
+    "jobLocation",
+    "locations",
+    "locationNames",
+    "location_names",
+    "placeholders.location",
+    "city",
+    "location.city",
+    "location.formatted.long",
+    "location.countryName",
   );
-  const location =
-    str(
-      pick(
-        item,
-        "location",
-        "jobLocation",
-        "locations",
-        "placeholders.location",
-        "city",
-        "location.city",
-      ),
-    ) ??
-    (Array.isArray(item.locations)
-      ? (item.locations as unknown[]).map(String).join(", ")
-      : undefined);
-  const description = str(
-    pick(
-      item,
-      "description",
-      "descriptionHtml",
-      "jobDescription",
-      "description_html",
-      "jd",
-      "jobDescriptionHtml",
-    ),
+  const description = text(
+    "description",
+    "description.text",
+    "description.full",
+    "descriptionHtml",
+    "jobDescription",
+    "description_html",
+    "jd",
+    "jobDescriptionHtml",
+    "descriptionText",
+    "descriptionSnippet",
+    "description.short",
+    "jdSnippet",
   );
   const parsed = MappedSchema.safeParse({
     url,
     title,
-    company: company ?? (site === "wellfound" ? str(pick(item, "startup.name")) : undefined),
+    company: company ?? (site === "wellfound" ? text("startup.name") : undefined),
   });
   if (!parsed.success) {
     throw new SourceError(
@@ -152,21 +175,24 @@ export function mapApifyItem(site: ApifySite, item: Item): RawJob {
     "posted_at",
     "publishedAt",
     "createdDate",
+    "datePublished",
+    "postedAtIso",
+    "live_start_at",
   );
   return {
     source: `apify-${site}` as SourceId,
-    sourceJobId: str(pick(item, "id", "jobId", "job_id", "jobKey", "key")),
+    sourceJobId: text("id", "jobId", "job_id", "jobKey", "key"),
     url: parsed.data.url,
     title: parsed.data.title,
     company: parsed.data.company,
     location,
     workMode: workModeOf(
-      str(pick(item, "workMode", "remote", "jobType", "workplaceType")),
+      text("workMode", "remoteKind", "remote", "jobType", "workplaceType"),
       location,
       parsed.data.title,
     ),
     postedAt: isoDate(posted),
-    employmentType: str(pick(item, "employmentType", "jobType", "type", "contractType")),
+    employmentType: text("employmentType", "jobType", "type", "contractType"),
     description,
     salary: undefined,
     raw: item,

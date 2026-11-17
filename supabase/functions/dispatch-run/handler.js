@@ -5447,19 +5447,28 @@ var SupabaseRepo = class {
     return this.userId ? { ...row, user_id: this.userId } : row;
   }
   async findCandidates(c) {
-    let urlQ = this.db.from("job_sources").select("job_id").eq("url", c.url);
-    if (this.userId) urlQ = urlQ.eq("user_id", this.userId);
-    const byUrl = must(await urlQ);
+    const cols = "id,job_key,fuzzy_key,company,title,posted_at,first_seen,description_hash,status";
     const ors = [
       `job_key.eq.${q(c.jobKey)}`,
       `fuzzy_key.eq.${q(c.fuzzyKey)}`,
       `pair_key.eq.${q(c.pairKey)}`
     ];
     if (c.companyNorm) ors.push(`company_norm.eq.${q(c.companyNorm)}`);
-    if (byUrl.length) ors.push(`id.in.(${[...new Set(byUrl.map((r) => r.job_id))].join(",")})`);
-    let jobsQ = this.db.from("jobs").select("id,job_key,fuzzy_key,company,title,posted_at,first_seen,description_hash,status").or(ors.join(",")).limit(200);
-    if (this.userId) jobsQ = jobsQ.eq("user_id", this.userId);
-    const jobs = must(await jobsQ);
+    let urlQ = this.db.from("job_sources").select("job_id").eq("url", c.url);
+    let jobsQ = this.db.from("jobs").select(cols).or(ors.join(",")).limit(200);
+    if (this.userId) {
+      urlQ = urlQ.eq("user_id", this.userId);
+      jobsQ = jobsQ.eq("user_id", this.userId);
+    }
+    const [urlRes, jobsRes] = await Promise.all([urlQ, jobsQ]);
+    const jobs = must(jobsRes);
+    const missing = [
+      ...new Set(must(urlRes).map((r) => r.job_id))
+    ].filter((id) => !jobs.some((j) => j.id === id));
+    if (missing.length)
+      jobs.push(
+        ...must(await this.db.from("jobs").select(cols).in("id", missing))
+      );
     if (!jobs.length) return [];
     const sightings = must(
       await this.db.from("job_sources").select("job_id,url").in(
@@ -5536,10 +5545,15 @@ async function ingestRaw(repo, input, opts = {}) {
       companyNorm: normaliseCompany(input.company)
     });
     const quick = decideIngest({ ...input, description: null }, existing);
-    if (quick.action === "merge" || quick.action === "skip_applied") {
-      const r = await addJob(repo, { ...input, description: null });
-      if (r.outcome === "merged") return { outcome: "duplicate", jobId: r.jobId, locked: r.locked };
-      if (r.outcome === "skipped_applied") return { outcome: "applied" };
+    if (quick.action === "skip_applied") return { outcome: "applied" };
+    if (quick.action === "merge") {
+      await repo.addSighting(quick.jobId, {
+        source: input.source,
+        sourceJobId: input.sourceJobId ?? null,
+        url: canonicalUrl(input.url)
+      });
+      await repo.touchJob(quick.jobId);
+      return { outcome: "duplicate", jobId: quick.jobId, locked: quick.locked };
     }
   }
   const early = prefilter(
@@ -5552,7 +5566,7 @@ async function ingestRaw(repo, input, opts = {}) {
     filters
   );
   let job = input;
-  if (early.pass && opts.detail && (!input.description || input.description.length < 600)) {
+  if (early.pass && opts.detail && (!input.description || input.description.length < 200)) {
     try {
       const d = await opts.detail();
       if (d.active === false) return { outcome: "closed" };
@@ -6048,49 +6062,67 @@ var MappedSchema = external_exports.object({
   company: external_exports.string().min(1)
 });
 function mapApifyItem(site, item) {
-  const url = str(
-    pick(item, "url", "jobUrl", "link", "applyUrl", "jdURL", "job_url", "externalApplyLink")
+  const text = (...keys) => {
+    for (const k of keys) {
+      const v = pick(item, k);
+      const s = Array.isArray(v) ? v.map(
+        (x) => x && typeof x === "object" ? str(x.label ?? x.name ?? x.city) : str(x)
+      ).filter(Boolean).join(", ") : str(v);
+      if (s) return s;
+    }
+    return void 0;
+  };
+  const url = text(
+    "url",
+    "jobUrl",
+    "link",
+    "applyUrl",
+    "jdURL",
+    "job_url",
+    "portalUrl",
+    "detailUrl",
+    "externalApplyLink"
   );
-  const title = str(
-    pick(item, "title", "jobTitle", "positionName", "position", "name", "job_title")
+  const title = text("title", "jobTitle", "positionName", "position", "name", "job_title");
+  const company = text(
+    "company",
+    "companyName",
+    "company.name",
+    "employer",
+    "employer.name",
+    "company_name",
+    "hiringOrganization.name"
   );
-  const company = str(
-    pick(
-      item,
-      "company",
-      "companyName",
-      "company.name",
-      "employer",
-      "company_name",
-      "hiringOrganization.name"
-    )
+  const location = text(
+    "location",
+    "jobLocation",
+    "locations",
+    "locationNames",
+    "location_names",
+    "placeholders.location",
+    "city",
+    "location.city",
+    "location.formatted.long",
+    "location.countryName"
   );
-  const location = str(
-    pick(
-      item,
-      "location",
-      "jobLocation",
-      "locations",
-      "placeholders.location",
-      "city",
-      "location.city"
-    )
-  ) ?? (Array.isArray(item.locations) ? item.locations.map(String).join(", ") : void 0);
-  const description = str(
-    pick(
-      item,
-      "description",
-      "descriptionHtml",
-      "jobDescription",
-      "description_html",
-      "jd",
-      "jobDescriptionHtml"
-    )
+  const description = text(
+    "description",
+    "description.text",
+    "description.full",
+    "descriptionHtml",
+    "jobDescription",
+    "description_html",
+    "jd",
+    "jobDescriptionHtml",
+    "descriptionText",
+    "descriptionSnippet",
+    "description.short",
+    "jdSnippet"
   );
   const parsed = MappedSchema.safeParse({
     url,
     title,
-    company: company ?? (site === "wellfound" ? str(pick(item, "startup.name")) : void 0)
+    company: company ?? (site === "wellfound" ? text("startup.name") : void 0)
   });
   if (!parsed.success) {
     throw new SourceError(
@@ -6107,22 +6139,25 @@ function mapApifyItem(site, item) {
     "date",
     "posted_at",
     "publishedAt",
-    "createdDate"
+    "createdDate",
+    "datePublished",
+    "postedAtIso",
+    "live_start_at"
   );
   return {
     source: `apify-${site}`,
-    sourceJobId: str(pick(item, "id", "jobId", "job_id", "jobKey", "key")),
+    sourceJobId: text("id", "jobId", "job_id", "jobKey", "key"),
     url: parsed.data.url,
     title: parsed.data.title,
     company: parsed.data.company,
     location,
     workMode: workModeOf(
-      str(pick(item, "workMode", "remote", "jobType", "workplaceType")),
+      text("workMode", "remoteKind", "remote", "jobType", "workplaceType"),
       location,
       parsed.data.title
     ),
     postedAt: isoDate(posted),
-    employmentType: str(pick(item, "employmentType", "jobType", "type", "contractType")),
+    employmentType: text("employmentType", "jobType", "type", "contractType"),
     description,
     salary: void 0,
     raw: item
@@ -7967,6 +8002,11 @@ async function runForUser(opts) {
   const outOfTime = () => opts.deadlineMs !== void 0 && Date.now() - t0 > opts.deadlineMs;
   const { data: profile } = await db.from("profiles").select("filters").eq("user_id", userId).maybeSingle();
   const settings = parseSettings(profile?.filters);
+  await db.from("runs").update({
+    status: "failed",
+    log: "Stale: the process stopped before finishing (timeout or crash).",
+    finished_at: (/* @__PURE__ */ new Date()).toISOString()
+  }).eq("user_id", userId).in("status", ["running", "queued"]).lt("started_at", new Date(Date.now() - 30 * 6e4).toISOString());
   let runId = opts.runId;
   if (runId) {
     await db.from("runs").update({ status: "running", started_at: (/* @__PURE__ */ new Date()).toISOString(), sources: opts.sources }).eq("id", runId);
