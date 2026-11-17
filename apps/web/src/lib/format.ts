@@ -10,11 +10,13 @@ export const ago = (iso: string | null | undefined) => {
   const d = daysSince(iso);
   return d === null ? "" : d === 0 ? "today" : d === 1 ? "1 day ago" : `${d} days ago`;
 };
-export const todayIso = () => new Date().toLocaleDateString("en-CA");
+const localIsoDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const todayIso = () => localIsoDate(new Date());
 export const plusDaysIso = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00`);
   d.setDate(d.getDate() + n);
-  return d.toLocaleDateString("en-CA");
+  return localIsoDate(d);
 };
 export const SOURCE_LABEL: Record<string, string> = {
   manual: "Manual",
