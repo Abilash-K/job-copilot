@@ -1,8 +1,6 @@
 import { Link as RouterLink, Outlet, useLocation } from "react-router-dom";
 import { cn } from "cn";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,14 +9,41 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tip } from "@/components/app/Tip";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { useQuery } from "@tanstack/react-query";
+import { listRuns } from "@/lib/ops";
+import { ago } from "@/lib/format";
 import { useState } from "react";
 import {
   ChevronsUpDown,
+  CloudDownload,
+  Loader2,
   LogOut,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Settings,
   Smartphone,
@@ -30,7 +55,7 @@ import { useAuth } from "@/lib/auth";
 import { useInstall, useOnline } from "@/lib/pwa";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { supabase } from "@/lib/supabase";
-import { FetchNowIconButton, FetchNowProvider, FetchNowSidebarButton } from "./FetchNow";
+import { FetchNowIconButton, FetchNowProvider, useFetchNow } from "./FetchNow";
 import { LinkButton } from "./LinkButton";
 import { isActive, NAV_ITEMS, useNavCounts, type FromState } from "./nav";
 import { useTheme } from "./theme";
@@ -49,7 +74,7 @@ function OfflineBanner() {
 }
 
 function BrandMark() {
-  return <img src="/icon.svg" alt="" className="size-8 rounded-md" />;
+  return <img src="/icon.svg" alt="" className="size-8 shrink-0 rounded-md" />;
 }
 
 function UserMenu({
@@ -77,17 +102,14 @@ function UserMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         {expanded ? (
-          <button
-            aria-label="Account"
-            className="flex w-full items-center gap-3 rounded-md p-2 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <SidebarMenuButton size="lg" aria-label="Account">
             {avatar}
-            <span className="flex min-w-0 flex-col">
+            <span className="grid min-w-0 leading-tight">
               <span className="text-xs text-muted-foreground">Signed in as</span>
               <span className="truncate text-sm font-medium text-foreground">{email}</span>
             </span>
-            <ChevronsUpDown size={16} className="ml-auto shrink-0 text-muted-foreground" />
-          </button>
+            <ChevronsUpDown className="ml-auto text-muted-foreground" />
+          </SidebarMenuButton>
         ) : (
           <button
             aria-label="Account"
@@ -139,6 +161,14 @@ const BADGE_CLASS = (to: string) =>
       ? "bg-destructive text-white"
       : "bg-primary text-primary-foreground";
 
+/** Sidebar count badges: Inbox stays a plain number; Tracker/Runs keep their alert colours. */
+const SIDEBAR_BADGE: Record<string, string> = {
+  "/tracker":
+    "bg-warning text-warning-foreground peer-hover/menu-button:text-warning-foreground peer-data-[active=true]/menu-button:text-warning-foreground",
+  "/runs":
+    "bg-destructive text-white peer-hover/menu-button:text-white peer-data-[active=true]/menu-button:text-white",
+};
+
 /** Nav icon with its count badge (Tracker: follow-ups due in warning colour; Runs: red sources). */
 function NavIcon({
   to,
@@ -169,159 +199,188 @@ function NavIcon({
 }
 
 const COLLAPSE_KEY = "jc.sidebar.collapsed";
-const readCollapsed = () => {
+const readOpen = () => {
   try {
-    return localStorage.getItem(COLLAPSE_KEY) === "1";
+    return localStorage.getItem(COLLAPSE_KEY) !== "1";
   } catch {
-    return false;
+    return true;
   }
 };
 
+/** Sidebar "Fetch now": label + when the last run started (hidden on /runs, which has its own). */
+function SidebarFetchNow() {
+  const m = useFetchNow();
+  const { pathname } = useLocation();
+  const last = useQuery({ queryKey: ["runs", "latest"], queryFn: () => listRuns(1) });
+  if (pathname.startsWith("/runs")) return null;
+  const run = last.data?.[0];
+  const note = m.isSuccess
+    ? "Started — see Runs"
+    : m.isError
+      ? "Couldn't start"
+      : run?.started_at
+        ? `Last run ${ago(run.started_at)}`
+        : "No runs yet";
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        size="lg"
+        aria-label="Fetch now"
+        tooltip="Fetch now"
+        disabled={m.isPending}
+        onClick={() => m.mutate()}
+        className={cn(
+          m.isSuccess && "text-success hover:text-success",
+          m.isError && "text-destructive hover:text-destructive",
+        )}
+      >
+        {m.isPending ? <Loader2 className="animate-spin" /> : <CloudDownload />}
+        <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
+          <span className="font-medium">Fetch now</span>
+          <span aria-hidden className="truncate text-xs text-muted-foreground">
+            {note}
+          </span>
+        </span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
 /**
- * Desktop sidebar: expanded (brand, labelled Add job / Fetch now, nav with counts, account row) or
- * collapsed to a slim icon rail. The choice is remembered per browser.
+ * Desktop navigation: the shadcn Sidebar (inset variant). Collapses to an icon rail with tooltips
+ * (button, rail or Ctrl/⌘+B); the choice is remembered per browser.
  */
-function DesktopSidebar({
+function AppSidebar({
   active,
   counts,
 }: {
   active: (to: string) => boolean;
   counts: Record<string, number | undefined>;
 }) {
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  const toggle = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    try {
-      localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
-    } catch {
-      /* private mode: just don't remember */
-    }
-  };
-  const toggleButton = (
-    <Tip content={collapsed ? "Expand sidebar" : "Collapse sidebar"} side="right">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        aria-expanded={!collapsed}
-        onClick={toggle}
-        className="text-muted-foreground"
-      >
-        {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-      </Button>
-    </Tip>
-  );
-
-  if (collapsed)
-    return (
-      <aside className="sticky top-0 z-30 hidden h-dvh w-20 shrink-0 flex-col items-center gap-2 border-r border-border bg-card py-4 md:flex">
-        <RouterLink to="/" aria-label="Job Copilot home" className="mb-1">
-          <BrandMark />
-        </RouterLink>
-        {toggleButton}
-        <LinkButton size="icon" href="/add" aria-label="Add job" className="rounded-full">
-          <Plus size={20} />
-        </LinkButton>
-        <FetchNowIconButton />
-        <nav aria-label="Primary" className="mt-3 flex w-full flex-col items-center gap-1 px-2">
-          {NAV_ITEMS.map(({ to, label, icon }) => {
-            const on = active(to);
-            return (
-              <RouterLink
-                key={to}
-                to={to}
-                aria-label={countLabel(to, label, counts[to])}
-                aria-current={on ? "page" : undefined}
-                className={`flex w-full flex-col items-center gap-1 rounded-md py-2 text-xs transition-colors ${
-                  on
-                    ? "bg-primary/10 font-medium text-primary"
-                    : "text-foreground/75 hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                <NavIcon to={to} Icon={icon} n={counts[to]} active={on} />
-                <span aria-hidden>{label}</span>
-              </RouterLink>
-            );
-          })}
-        </nav>
-        <div className="mt-auto">
-          <UserMenu side="right" />
-        </div>
-      </aside>
-    );
-
   return (
-    <aside className="sticky top-0 z-30 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-card md:flex">
-      <div className="flex items-center gap-2.5 px-4 pt-5 pb-4">
-        <RouterLink
-          to="/"
-          aria-label="Job Copilot home"
-          className="flex min-w-0 items-center gap-2.5"
-        >
-          <BrandMark />
-          <span className="flex flex-col leading-tight">
-            <span className="text-base font-bold tracking-tight text-foreground">Job Copilot</span>
-            <span className="text-xs text-muted-foreground">Find · tailor · track</span>
-          </span>
-        </RouterLink>
-        <div className="ml-auto">{toggleButton}</div>
-      </div>
+    <Sidebar collapsible="icon" variant="inset">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" asChild>
+              <RouterLink to="/" aria-label="Job Copilot home">
+                <BrandMark />
+                <span className="grid leading-tight">
+                  <span className="truncate font-semibold">Job Copilot</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    Find · tailor · track
+                  </span>
+                </span>
+              </RouterLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                tooltip="Add job"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
+              >
+                <RouterLink to="/add" aria-label="Add job">
+                  <Plus />
+                  <span>Add job</span>
+                </RouterLink>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarFetchNow />
+          </SidebarMenu>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+          <nav aria-label="Primary">
+            <SidebarMenu>
+              {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
+                const on = active(to);
+                const n = counts[to];
+                return (
+                  <SidebarMenuItem key={to}>
+                    <SidebarMenuButton asChild isActive={on} tooltip={label}>
+                      <RouterLink
+                        to={to}
+                        aria-label={countLabel(to, label, n)}
+                        aria-current={on ? "page" : undefined}
+                      >
+                        <Icon />
+                        <span aria-hidden>{label}</span>
+                      </RouterLink>
+                    </SidebarMenuButton>
+                    {!!n && (
+                      <SidebarMenuBadge
+                        aria-hidden
+                        className={cn("rounded-full px-1.5", SIDEBAR_BADGE[to])}
+                      >
+                        {n > 99 ? "99+" : n}
+                      </SidebarMenuBadge>
+                    )}
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </nav>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <UserMenu side="right" align="end" expanded />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
+}
 
-      <div className="flex flex-col gap-2 px-3">
-        <LinkButton href="/add" className="justify-start font-medium w-full">
-          <Plus size={18} />
-          Add job
-        </LinkButton>
-        <FetchNowSidebarButton />
-      </div>
-
-      <nav aria-label="Primary" className="mt-5 flex flex-col gap-0.5 px-3">
-        <p
-          aria-hidden
-          className="px-3 pb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase"
-        >
-          Workspace
-        </p>
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
-          const on = active(to);
-          const n = counts[to];
-          return (
-            <RouterLink
-              key={to}
-              to={to}
-              aria-label={countLabel(to, label, n)}
-              aria-current={on ? "page" : undefined}
-              className={`group relative flex h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors ${
-                on
-                  ? "bg-primary/10 font-semibold text-primary"
-                  : "text-foreground/75 hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              {on && (
-                <span
-                  aria-hidden
-                  className="absolute inset-y-2 left-0 w-1 rounded-full bg-primary"
-                />
-              )}
-              <Icon size={18} strokeWidth={on ? 2.25 : 1.75} aria-hidden />
-              <span aria-hidden className="flex-1">
-                {label}
-              </span>
-              {!!n && (
-                <Badge aria-hidden className={cn("h-5 min-w-5 px-1.5", BADGE_CLASS(to))}>
-                  {n > 99 ? "99+" : n}
-                </Badge>
-              )}
-            </RouterLink>
-          );
-        })}
-      </nav>
-
-      <div className="mt-auto border-t border-border p-3">
-        <UserMenu side="top" align="start" expanded />
-      </div>
-    </aside>
+/** Desktop top bar inside the inset: sidebar toggle + where you are. */
+function DesktopTopBar() {
+  const { pathname } = useLocation();
+  const section = NAV_ITEMS.find((n) =>
+    n.to === "/" ? pathname === "/" : pathname.startsWith(n.to),
+  );
+  const sub = pathname.startsWith("/jobs/")
+    ? "Job"
+    : pathname === "/add"
+      ? "Add job"
+      : pathname === "/settings/search"
+        ? "Search & sources"
+        : pathname === "/settings/watchlist"
+          ? "Watchlist"
+          : null;
+  return (
+    <header className="hidden h-12 shrink-0 items-center gap-2 border-b px-4 md:flex">
+      <SidebarTrigger className="-ml-1" />
+      <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            {sub && section ? (
+              <BreadcrumbLink asChild>
+                <RouterLink to={section.to}>{section.label}</RouterLink>
+              </BreadcrumbLink>
+            ) : (
+              <BreadcrumbPage>{section?.label ?? sub ?? "Job Copilot"}</BreadcrumbPage>
+            )}
+          </BreadcrumbItem>
+          {sub && section && (
+            <>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>{sub}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </>
+          )}
+        </BreadcrumbList>
+      </Breadcrumb>
+    </header>
   );
 }
 
@@ -334,13 +393,21 @@ export function AppShell() {
   const from = (location.state as FromState)?.from;
   const counts = useNavCounts();
   const active = (to: string) => isActive(location.pathname, to, from);
+  const [open, setOpen] = useState(readOpen);
+  const onOpenChange = (o: boolean) => {
+    setOpen(o);
+    try {
+      localStorage.setItem(COLLAPSE_KEY, o ? "0" : "1");
+    } catch {
+      /* private mode: just don't remember */
+    }
+  };
 
   return (
     <FetchNowProvider>
-      <div className="flex min-h-dvh bg-muted/50 dark:bg-background">
-        <DesktopSidebar active={active} counts={counts} />
-
-        <div className="flex min-w-0 flex-1 flex-col">
+      <SidebarProvider open={open} onOpenChange={onOpenChange}>
+        <AppSidebar active={active} counts={counts} />
+        <SidebarInset className="min-w-0">
           <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur-lg backdrop-saturate-150 md:hidden">
             <RouterLink to="/" className="flex items-center gap-2">
               <BrandMark />
@@ -364,14 +431,14 @@ export function AppShell() {
               </div>
             </div>
           </header>
-
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12">
+          <DesktopTopBar />
+          <div className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12">
             <OfflineBanner />
             <ErrorBoundary resetKey={location.pathname}>
               <Outlet />
             </ErrorBoundary>
-          </main>
-        </div>
+          </div>
+        </SidebarInset>
 
         <nav
           aria-label="Mobile navigation"
@@ -386,7 +453,7 @@ export function AppShell() {
                 aria-label={countLabel(to, label, counts[to])}
                 aria-current={on ? "page" : undefined}
                 className={`flex h-16 flex-col items-center justify-center gap-1 text-xs ${
-                  on ? "font-medium text-primary" : "text-muted-foreground"
+                  on ? "font-medium text-foreground" : "text-muted-foreground"
                 }`}
               >
                 <NavIcon to={to} Icon={icon} n={counts[to]} active={on} />
@@ -395,7 +462,7 @@ export function AppShell() {
             );
           })}
         </nav>
-      </div>
+      </SidebarProvider>
     </FetchNowProvider>
   );
 }
