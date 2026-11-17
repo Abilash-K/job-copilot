@@ -68,12 +68,14 @@ test("add → score detail → shortlist → mark applied → tracker; applied j
   expect(jobs).toHaveLength(1);
 });
 
-test("settings: facts bank + resume zone validator", async ({ page }) => {
+test("settings: master resume zone validator", async ({ page }) => {
   await signIn(page);
   const { profile } = await mockBackend(page);
   await page.goto("/settings");
-  await expect(page.getByLabel("Facts bank (Markdown)")).toHaveValue(/Candidate facts/);
   const tex = page.getByLabel("LaTeX source");
+  await expect(tex).toBeVisible();
+  // The resume is the only source of truth; there is no facts bank editor any more.
+  await expect(page.getByLabel("Facts bank (Markdown)")).toHaveCount(0);
   await tex.fill("\\documentclass{article}\n% <EDIT:summary>\n% <EDIT:skills>\n% </EDIT:summary>");
   await expect(page.getByText(/opens inside/).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();

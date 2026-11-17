@@ -13,7 +13,11 @@ import { ALL_SOURCES, APIFY_SOURCES, runForUser, supabaseLedger } from "@jc/runn
 import type { SourceId } from "@jc/sources";
 
 const Body = z.object({
-  kind: z.enum(["fetch", "rank"]).default("fetch"),
+  kind: z.enum(["fetch", "rank", "tailor"]).default("fetch"),
+  /** kind=tailor: jobs to tailor (spec 10: workflow_dispatch with kind=tailor and job_ids). */
+  job_ids: z.array(z.string().uuid()).min(1).max(10).optional(),
+  /** kind=tailor: "cover" regenerates only the cover letter. */
+  mode: z.enum(["full", "cover"]).default("full"),
   sources: z.union([z.literal("all"), z.array(z.string())]).default("all"),
   trigger: z.enum(["cron", "manual"]).optional(),
 });
@@ -61,6 +65,7 @@ export async function dispatch(opts: {
   if (!parsed.success)
     return { status: 400, body: { error: parsed.error.issues.map((i) => i.message).join("; ") } };
   const { kind } = parsed.data;
+  if (kind === "tailor") return dispatchTailor({ ...opts, f, body: parsed.data });
   const trigger = opts.userId ? "manual" : (parsed.data.trigger ?? "cron");
   const requested = (parsed.data.sources === "all" ? ALL_SOURCES : parsed.data.sources).filter(
     (s): s is SourceId => ALL_SOURCES.includes(s as SourceId),
@@ -193,4 +198,64 @@ export async function dispatch(opts: {
     out.push({ userId, runs, notes });
   }
   return { status: 202, body: { dispatched: out }, background: Promise.allSettled(background) };
+}
+
+/** Tailoring needs LaTeX, so it always goes to the GitHub Actions runner (spec 10). User calls only. */
+async function dispatchTailor(o: {
+  admin: SupabaseClient;
+  userId: string | null;
+  env: Env;
+  f: typeof fetch;
+  body: z.infer<typeof Body>;
+}): Promise<DispatchResult> {
+  if (!o.userId) return { status: 403, body: { error: "tailor runs are started from the app" } };
+  const ids = [...new Set(o.body.job_ids ?? [])];
+  if (!ids.length) return { status: 400, body: { error: "job_ids is required for kind=tailor" } };
+  const { data: owned, error: ownErr } = await o.admin
+    .from("jobs")
+    .select("id")
+    .eq("user_id", o.userId)
+    .in("id", ids);
+  if (ownErr) return { status: 500, body: { error: ownErr.message } };
+  if ((owned ?? []).length !== ids.length) return { status: 404, body: { error: "job not found" } };
+
+  const { data: run, error } = await o.admin
+    .from("runs")
+    .insert({
+      user_id: o.userId,
+      kind: "tailor",
+      trigger: "manual",
+      status: "queued",
+      job_ids: ids,
+      progress: Object.fromEntries(ids.map((id) => [id, { step: "queued" }])),
+      started_at: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+  if (error) return { status: 500, body: { error: error.message } };
+  try {
+    await githubDispatch(
+      o.env,
+      {
+        kind: "tailor",
+        sources: "",
+        run_id: run.id,
+        user_id: o.userId,
+        job_ids: ids.join(","),
+        mode: o.body.mode,
+      },
+      o.f,
+    );
+  } catch (e) {
+    await o.admin
+      .from("runs")
+      .update({
+        status: "failed",
+        log: (e as Error).message,
+        finished_at: new Date().toISOString(),
+      })
+      .eq("id", run.id);
+    return { status: 502, body: { error: (e as Error).message, runId: run.id } };
+  }
+  return { status: 202, body: { runId: run.id, jobIds: ids, mode: o.body.mode } };
 }

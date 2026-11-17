@@ -85,7 +85,6 @@ describe("Phase 1 acceptance", () => {
   it("the score shows 4 dimensions, gaps and a verdict", async () => {
     const repo = new MemoryRepo();
     repo.profile = {
-      profile_md: "SQL, Power BI, user stories, BRD",
       master_resume_tex:
         "\\documentclass{article}\\begin{document} SQL \\& Power BI; wrote user stories \\end{document}",
       weights: null,

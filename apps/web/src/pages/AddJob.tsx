@@ -17,7 +17,7 @@ const STEPS = [
     title: "We clean and de-duplicate it",
     text: "Hidden text is stripped; repeats merge.",
   },
-  { icon: Gauge, title: "It gets scored", text: "Four dimensions against your facts bank." },
+  { icon: Gauge, title: "It gets scored", text: "Four dimensions against your resume." },
 ];
 
 export function AddJob() {
@@ -68,7 +68,7 @@ export function AddJob() {
 
   return (
     <>
-      <PageHeader title="Add job" description="Score a role you found yourself." back />
+      <PageHeader title="Add job" description="Score a role you found yourself." back="/" />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <Card shadow="sm">
           <CardBody className="p-5 md:p-6">

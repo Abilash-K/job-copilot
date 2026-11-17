@@ -4,6 +4,7 @@ import { Alert, Card, CardBody, Chip, Select, SelectItem, Tab, Tabs } from "@her
 import { BellRing, Clock, KanbanSquare } from "lucide-react";
 import type { JobStatus } from "@jc/core/browser";
 import { PageHeader } from "@/components/PageHeader";
+import { PAGE_TABS } from "@/components/pageTabs";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorNote, Loading } from "@/components/States";
 import { TRACKER_STATUSES, type JobCardRow } from "@/lib/api";
@@ -29,6 +30,7 @@ function TrackerCard({ job }: { job: JobCardRow }) {
         <div className="min-w-0">
           <RouterLink
             to={`/jobs/${job.id}`}
+            state={{ from: "/tracker" }}
             className="line-clamp-2 text-small leading-snug font-semibold text-foreground hover:text-primary"
           >
             {job.title}
@@ -106,14 +108,13 @@ export function Tracker() {
             />
           )}
           {/* Narrow screens: status tabs + list */}
-          <div className="xl:hidden">
+          <div className="lg:hidden">
             <Tabs
               aria-label="Status"
-              color="primary"
-              variant="solid"
+              {...PAGE_TABS}
+              classNames={{ ...PAGE_TABS.classNames, base: `${PAGE_TABS.classNames.base} mb-4` }}
               selectedKey={filter}
               onSelectionChange={(k: Key) => setFilter(k as JobStatus)}
-              classNames={{ base: "mb-4 max-w-full", tabList: "max-w-full overflow-x-auto" }}
             >
               {COLUMNS.map((c) => (
                 <Tab
@@ -135,12 +136,12 @@ export function Tracker() {
             </div>
           </div>
           {/* Wide screens: kanban */}
-          <div className="hidden gap-3 xl:grid xl:grid-cols-5">
+          <div className="hidden items-start gap-3 lg:grid lg:grid-cols-5">
             {COLUMNS.map((c) => (
               <section
                 key={c.status}
                 aria-label={c.label}
-                className="flex min-h-64 min-w-0 flex-col gap-3 rounded-large bg-default-100 p-3 dark:bg-default-50"
+                className="flex min-h-32 min-w-0 flex-col gap-3 rounded-large bg-default-100 p-3 dark:bg-default-50"
               >
                 <h2 className="flex items-center gap-2 px-1 pt-1 text-small font-semibold text-foreground">
                   <span className={`size-2 rounded-full ${c.dot}`} />
@@ -154,6 +155,9 @@ export function Tracker() {
                   .map((j) => (
                     <TrackerCard key={j.id} job={j} />
                   ))}
+                {count(c.status) === 0 && (
+                  <p className="px-1 py-4 text-center text-tiny text-default-400">None yet</p>
+                )}
               </section>
             ))}
           </div>

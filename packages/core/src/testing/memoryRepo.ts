@@ -6,7 +6,7 @@ export class MemoryRepo implements Repo {
   jobs = new Map<string, JobRow & { last_seen: string }>();
   sightings: { job_id: string; source: string; source_job_id: string | null; url: string }[] = [];
   scores: (ScoreRow & { created_at: number })[] = [];
-  profile: ProfileData = { profile_md: "", master_resume_tex: "", weights: null };
+  profile: ProfileData = { master_resume_tex: "", weights: null };
   private seq = 0;
 
   async findCandidates(q: {

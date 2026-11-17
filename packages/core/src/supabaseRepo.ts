@@ -123,9 +123,9 @@ export class SupabaseRepo implements Repo {
     must(await this.db.from("scores").insert(this.owned(row)));
   }
   async getProfile() {
-    let profQ = this.db.from("profiles").select("profile_md,master_resume_tex,weights");
+    let profQ = this.db.from("profiles").select("master_resume_tex,weights");
     if (this.userId) profQ = profQ.eq("user_id", this.userId);
     const p = must(await profQ.maybeSingle()) as ProfileData | null;
-    return p ?? { profile_md: null, master_resume_tex: null, weights: null };
+    return p ?? { master_resume_tex: null, weights: null };
   }
 }

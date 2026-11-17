@@ -14,3 +14,4 @@ export { SupabaseRepo } from "./supabaseRepo.js";
 export * from "./ingest.js";
 export * from "./rank.js";
 export * from "./settings.js";
+export * from "./tailor/index.js";

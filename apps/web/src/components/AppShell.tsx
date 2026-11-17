@@ -1,8 +1,10 @@
-import { useState } from "react";
 import { Link as RouterLink, Outlet, useLocation } from "react-router-dom";
 import {
   Avatar,
+  Badge,
   Button,
+  Chip,
+  Tooltip,
   Dropdown,
   DropdownItem,
   DropdownMenu,
@@ -12,65 +14,70 @@ import {
   NavbarBrand,
   NavbarContent,
   NavbarItem,
-  NavbarMenu,
-  NavbarMenuItem,
-  NavbarMenuToggle,
 } from "@heroui/react";
-import { ChevronsUpDown, LogOut, Moon, Settings, Sun } from "lucide-react";
+import { useState } from "react";
+import {
+  ChevronsUpDown,
+  LogOut,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Settings,
+  Sun,
+} from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
-import { isActive, NAV_ITEMS } from "./nav";
+import { FetchNowIconButton, FetchNowProvider, FetchNowSidebarButton } from "./FetchNow";
+import { LinkButton } from "./LinkButton";
+import { isActive, NAV_ITEMS, useNavCounts, type FromState } from "./nav";
 import { useTheme } from "./theme";
 
-function Brand() {
-  return (
-    <RouterLink to="/" className="flex items-center gap-2.5">
-      <img src="/icon.svg" alt="" className="size-8 rounded-medium" />
-      <span className="text-medium font-bold tracking-tight text-foreground">Job Copilot</span>
-    </RouterLink>
-  );
+function BrandMark() {
+  return <img src="/icon.svg" alt="" className="size-8 rounded-medium" />;
 }
 
-function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  const dark = theme === "dark";
-  return (
-    <Button
-      isIconOnly
-      variant="light"
-      radius="full"
-      size="sm"
-      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-      onPress={() => setTheme(dark ? "light" : "dark")}
-    >
-      {dark ? <Sun size={18} /> : <Moon size={18} />}
-    </Button>
-  );
-}
-
-function UserMenu() {
+function UserMenu({
+  placement,
+  expanded = false,
+}: {
+  placement: "right-end" | "bottom-end" | "top-start";
+  expanded?: boolean;
+}) {
   const { session } = useAuth();
   const { theme, setTheme } = useTheme();
   const email = session?.user.email ?? "";
+  const avatar = <Avatar size="sm" name={email.slice(0, 1).toUpperCase()} color="primary" />;
   return (
-    <Dropdown placement="top-start">
+    <Dropdown placement={placement}>
       <DropdownTrigger>
-        <button className="flex w-full items-center gap-3 rounded-medium p-2 text-left transition-colors outline-none hover:bg-default-100 data-[focus-visible=true]:outline-2 data-[focus-visible=true]:outline-focus">
-          <Avatar
-            size="sm"
-            name={email.slice(0, 1).toUpperCase()}
-            color="primary"
-            className="shrink-0"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block text-tiny text-default-500">Signed in as</span>
-            <span className="block truncate text-small font-medium text-foreground">{email}</span>
-          </span>
-          <ChevronsUpDown size={16} className="shrink-0 text-default-400" />
-        </button>
+        {expanded ? (
+          <button
+            aria-label="Account"
+            className="flex w-full items-center gap-3 rounded-medium p-2 text-left outline-none hover:bg-default-100 data-[focus-visible=true]:outline-2 data-[focus-visible=true]:outline-focus"
+          >
+            {avatar}
+            <span className="flex min-w-0 flex-col">
+              <span className="text-tiny text-default-500">Signed in as</span>
+              <span className="truncate text-small font-medium text-foreground">{email}</span>
+            </span>
+            <ChevronsUpDown size={16} className="ml-auto shrink-0 text-default-400" />
+          </button>
+        ) : (
+          <button
+            aria-label="Account"
+            className="rounded-full outline-none data-[focus-visible=true]:outline-2 data-[focus-visible=true]:outline-focus"
+          >
+            {avatar}
+          </button>
+        )}
       </DropdownTrigger>
       <DropdownMenu aria-label="Account">
         <DropdownSection showDivider>
+          <DropdownItem key="who" isReadOnly className="cursor-default opacity-100">
+            <span className="block text-tiny text-default-500">Signed in as</span>
+            <span className="block text-small font-medium break-all">{email}</span>
+          </DropdownItem>
           <DropdownItem key="settings" href="/settings" startContent={<Settings size={16} />}>
             Settings
           </DropdownItem>
@@ -98,101 +105,292 @@ function UserMenu() {
   );
 }
 
-/** Desktop: fixed sidebar. Mobile: HeroUI Navbar with a slide-down menu. */
-export function AppShell() {
-  const { pathname } = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
+const countLabel = (to: string, label: string, n?: number) =>
+  !n
+    ? label
+    : to === "/tracker"
+      ? `${label}, ${n} follow-up${n > 1 ? "s" : ""} due`
+      : `${label}, ${n}`;
+
+/** Nav icon with its count badge (Tracker shows follow-ups due, in warning colour). */
+function NavIcon({
+  to,
+  Icon,
+  n,
+  active,
+}: {
+  to: string;
+  Icon: typeof Plus;
+  n?: number;
+  active: boolean;
+}) {
   return (
-    <div className="flex min-h-dvh bg-default-50 dark:bg-background">
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-divider bg-content1 px-4 py-5 md:flex">
-        <div className="px-2 pb-6">
-          <Brand />
-        </div>
-        <nav aria-label="Primary" className="flex flex-col gap-1">
-          <p className="px-3 pb-1 text-tiny font-medium tracking-wide text-default-400 uppercase">
-            Menu
-          </p>
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
-            const active = isActive(pathname, to);
+    <Badge
+      content={n && n > 99 ? "99+" : n}
+      isInvisible={!n}
+      size="sm"
+      color={to === "/tracker" ? "warning" : "primary"}
+      shape="circle"
+      aria-hidden
+    >
+      <Icon size={22} strokeWidth={active ? 2.25 : 1.75} />
+    </Badge>
+  );
+}
+
+const COLLAPSE_KEY = "jc.sidebar.collapsed";
+const readCollapsed = () => {
+  try {
+    return localStorage.getItem(COLLAPSE_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Desktop sidebar: expanded (brand, labelled Add job / Fetch now, nav with counts, account row) or
+ * collapsed to a slim icon rail. The choice is remembered per browser.
+ */
+function DesktopSidebar({
+  active,
+  counts,
+}: {
+  active: (to: string) => boolean;
+  counts: Record<string, number | undefined>;
+}) {
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+    } catch {
+      /* private mode: just don't remember */
+    }
+  };
+  const toggleButton = (
+    <Tooltip content={collapsed ? "Expand sidebar" : "Collapse sidebar"} placement="right">
+      <Button
+        isIconOnly
+        size="sm"
+        variant="light"
+        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        aria-expanded={!collapsed}
+        onPress={toggle}
+        className="text-default-500"
+      >
+        {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+      </Button>
+    </Tooltip>
+  );
+
+  if (collapsed)
+    return (
+      <aside className="sticky top-0 z-30 hidden h-dvh w-20 shrink-0 flex-col items-center gap-2 border-r border-divider bg-content1 py-4 md:flex">
+        <RouterLink to="/" aria-label="Job Copilot home" className="mb-1">
+          <BrandMark />
+        </RouterLink>
+        {toggleButton}
+        <LinkButton href="/add" isIconOnly color="primary" radius="full" aria-label="Add job">
+          <Plus size={20} />
+        </LinkButton>
+        <FetchNowIconButton />
+        <nav aria-label="Primary" className="mt-3 flex w-full flex-col items-center gap-1 px-2">
+          {NAV_ITEMS.map(({ to, label, icon }) => {
+            const on = active(to);
             return (
               <RouterLink
                 key={to}
                 to={to}
-                aria-current={active ? "page" : undefined}
-                className={`flex h-10 items-center gap-3 rounded-medium px-3 text-small transition-colors ${
-                  active
+                aria-label={countLabel(to, label, counts[to])}
+                aria-current={on ? "page" : undefined}
+                className={`flex w-full flex-col items-center gap-1 rounded-medium py-2 text-tiny transition-colors ${
+                  on
                     ? "bg-primary/10 font-medium text-primary"
                     : "text-default-600 hover:bg-default-100 hover:text-foreground"
                 }`}
               >
-                <Icon size={18} strokeWidth={active ? 2.25 : 1.75} />
-                {label}
+                <NavIcon to={to} Icon={icon} n={counts[to]} active={on} />
+                <span aria-hidden>{label}</span>
               </RouterLink>
             );
           })}
         </nav>
-        <div className="mt-auto border-t border-divider pt-3">
-          <UserMenu />
+        <div className="mt-auto">
+          <UserMenu placement="right-end" />
         </div>
       </aside>
+    );
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Navbar
-          isBordered
-          maxWidth="full"
-          isMenuOpen={menuOpen}
-          onMenuOpenChange={setMenuOpen}
-          className="md:hidden"
-          classNames={{ wrapper: "px-4" }}
+  return (
+    <aside className="sticky top-0 z-30 hidden h-dvh w-64 shrink-0 flex-col border-r border-divider bg-content1 md:flex">
+      <div className="flex items-center gap-2.5 px-4 pt-5 pb-4">
+        <RouterLink
+          to="/"
+          aria-label="Job Copilot home"
+          className="flex min-w-0 items-center gap-2.5"
         >
-          <NavbarContent justify="start">
-            <NavbarMenuToggle aria-label={menuOpen ? "Close menu" : "Open menu"} />
-            <NavbarBrand>
-              <Brand />
-            </NavbarBrand>
-          </NavbarContent>
-          <NavbarContent justify="end">
-            <NavbarItem>
-              <ThemeToggle />
-            </NavbarItem>
-          </NavbarContent>
-          <NavbarMenu aria-label="Mobile navigation" className="gap-1 bg-background pt-4">
-            {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
-              const active = isActive(pathname, to);
-              return (
-                <NavbarMenuItem key={to} isActive={active}>
-                  <RouterLink
-                    to={to}
-                    onClick={() => setMenuOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex h-12 items-center gap-3 rounded-medium px-3 text-medium ${
-                      active ? "bg-primary/10 font-medium text-primary" : "text-foreground"
-                    }`}
-                  >
-                    <Icon size={20} />
-                    {label}
-                  </RouterLink>
-                </NavbarMenuItem>
-              );
-            })}
-            <NavbarMenuItem className="mt-4 border-t border-divider pt-4">
-              <Button
-                variant="flat"
-                color="danger"
-                fullWidth
-                startContent={<LogOut size={18} />}
-                onPress={() => supabase?.auth.signOut()}
-              >
-                Sign out
-              </Button>
-            </NavbarMenuItem>
-          </NavbarMenu>
-        </Navbar>
-
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 md:px-8">
-          <Outlet />
-        </main>
+          <BrandMark />
+          <span className="flex flex-col leading-tight">
+            <span className="text-medium font-bold tracking-tight text-foreground">
+              Job Copilot
+            </span>
+            <span className="text-tiny text-default-500">Find · tailor · track</span>
+          </span>
+        </RouterLink>
+        <div className="ml-auto">{toggleButton}</div>
       </div>
-    </div>
+
+      <div className="flex flex-col gap-2 px-3">
+        <LinkButton
+          href="/add"
+          color="primary"
+          fullWidth
+          className="justify-start font-medium"
+          startContent={<Plus size={18} />}
+        >
+          Add job
+        </LinkButton>
+        <FetchNowSidebarButton />
+      </div>
+
+      <nav aria-label="Primary" className="mt-5 flex flex-col gap-0.5 px-3">
+        <p
+          aria-hidden
+          className="px-3 pb-1.5 text-tiny font-medium tracking-wide text-default-400 uppercase"
+        >
+          Workspace
+        </p>
+        {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
+          const on = active(to);
+          const n = counts[to];
+          return (
+            <RouterLink
+              key={to}
+              to={to}
+              aria-label={countLabel(to, label, n)}
+              aria-current={on ? "page" : undefined}
+              className={`group relative flex h-10 items-center gap-3 rounded-medium px-3 text-small transition-colors ${
+                on
+                  ? "bg-primary/10 font-semibold text-primary"
+                  : "text-default-600 hover:bg-default-100 hover:text-foreground"
+              }`}
+            >
+              {on && (
+                <span
+                  aria-hidden
+                  className="absolute inset-y-2 left-0 w-1 rounded-full bg-primary"
+                />
+              )}
+              <Icon size={18} strokeWidth={on ? 2.25 : 1.75} aria-hidden />
+              <span aria-hidden className="flex-1">
+                {label}
+              </span>
+              {!!n && (
+                <Chip
+                  aria-hidden
+                  size="sm"
+                  variant={on ? "solid" : "flat"}
+                  color={to === "/tracker" ? "warning" : "primary"}
+                  classNames={{ base: "h-5 min-w-5 px-1", content: "px-1 text-tiny font-semibold" }}
+                >
+                  {n > 99 ? "99+" : n}
+                </Chip>
+              )}
+            </RouterLink>
+          );
+        })}
+      </nav>
+
+      <div className="mt-auto border-t border-divider p-3">
+        <UserMenu placement="top-start" expanded />
+      </div>
+    </aside>
+  );
+}
+
+/**
+ * Desktop (md+): expandable sidebar (collapses to an icon rail) with counts, Add job, Fetch now, account.
+ * Mobile: HeroUI Navbar on top (brand, Fetch now, Add job, account) and a bottom tab bar.
+ */
+export function AppShell() {
+  const location = useLocation();
+  const from = (location.state as FromState)?.from;
+  const counts = useNavCounts();
+  const active = (to: string) => isActive(location.pathname, to, from);
+
+  return (
+    <FetchNowProvider>
+      <div className="flex min-h-dvh bg-default-50 dark:bg-background">
+        <DesktopSidebar active={active} counts={counts} />
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Navbar
+            isBordered
+            maxWidth="full"
+            height="3.5rem"
+            className="md:hidden"
+            classNames={{ wrapper: "px-4" }}
+          >
+            <NavbarContent justify="start">
+              <NavbarBrand>
+                <RouterLink to="/" className="flex items-center gap-2">
+                  <BrandMark />
+                  <span className="text-medium font-bold tracking-tight text-foreground">
+                    Job Copilot
+                  </span>
+                </RouterLink>
+              </NavbarBrand>
+            </NavbarContent>
+            <NavbarContent justify="end" className="gap-1">
+              <NavbarItem>
+                <FetchNowIconButton placement="bottom" />
+              </NavbarItem>
+              <NavbarItem>
+                <LinkButton
+                  href="/add"
+                  isIconOnly
+                  variant="light"
+                  radius="full"
+                  aria-label="Add job"
+                >
+                  <Plus size={22} />
+                </LinkButton>
+              </NavbarItem>
+              <NavbarItem className="ml-1">
+                <UserMenu placement="bottom-end" />
+              </NavbarItem>
+            </NavbarContent>
+          </Navbar>
+
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12">
+            <Outlet />
+          </main>
+        </div>
+
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-divider bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg backdrop-saturate-150 md:hidden"
+        >
+          {NAV_ITEMS.map(({ to, label, icon }) => {
+            const on = active(to);
+            return (
+              <RouterLink
+                key={to}
+                to={to}
+                aria-label={countLabel(to, label, counts[to])}
+                aria-current={on ? "page" : undefined}
+                className={`flex h-16 flex-col items-center justify-center gap-1 text-tiny ${
+                  on ? "font-medium text-primary" : "text-default-500"
+                }`}
+              >
+                <NavIcon to={to} Icon={icon} n={counts[to]} active={on} />
+                <span aria-hidden>{label}</span>
+              </RouterLink>
+            );
+          })}
+        </nav>
+      </div>
+    </FetchNowProvider>
   );
 }

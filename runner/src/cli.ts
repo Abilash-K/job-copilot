@@ -3,13 +3,16 @@
  * Runner entry point (section 10). Same code runs in GitHub Actions and locally:
  *   pnpm runner ping               – one OpenRouter free-model test call (Phase 0 acceptance)
  *   pnpm runner models             – list currently available :free models
- *   pnpm runner fetch|rank|tailor  – Phase 1+ (not implemented yet)
+ *   pnpm runner fetch|rank         – fetch sources and/or rank new jobs (Phase 2)
+ *   pnpm runner tailor --job <id>[,<id>] [--mode full|cover] [--run-id] [--user]  – Phase 3
  */
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import { configFromEnv, OpenRouterClient } from "@jc/llm";
 import type { SourceId } from "@jc/sources";
 import { ALL_SOURCES, runForUser } from "./orchestrate.js";
+import { createLatexCompiler } from "./latex.js";
+import { tailorForUser, type TailorMode } from "./tailor.js";
 
 const [cmd = "help", ...rest] = process.argv.slice(2).filter((a) => a !== "--");
 
@@ -56,7 +59,9 @@ function serviceClient() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key)
-    throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for fetch/rank");
+    throw new Error(
+      "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for fetch/rank/tailor",
+    );
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
@@ -111,7 +116,40 @@ async function fetchCmd(rankOnly = false): Promise<void> {
   }
 }
 
+/** tailor --job <id>[,<id>…] [--mode full|cover] [--run-id <uuid>] [--user <uuid>] */
+async function tailorCmd(): Promise<void> {
+  const db = serviceClient();
+  const jobIds = (flag("job") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!jobIds.length) throw new Error("usage: pnpm runner tailor --job <id>[,<id>…]");
+  const mode = (flag("mode") ?? "full") as TailorMode;
+  if (mode !== "full" && mode !== "cover") throw new Error("--mode must be full or cover");
+  let userId = flag("user");
+  if (!userId) {
+    const { data, error } = await db.from("jobs").select("user_id").eq("id", jobIds[0]!).single();
+    if (error) throw new Error(`job ${jobIds[0]}: ${error.message}`);
+    userId = data.user_id as string;
+  }
+  const { results, runId } = await tailorForUser({
+    db,
+    userId,
+    jobIds,
+    mode,
+    runId: flag("run-id"),
+    trigger: process.env.GITHUB_ACTIONS ? "manual" : "local",
+    llm: new OpenRouterClient(configFromEnv()),
+    compiler: createLatexCompiler(),
+    log: (l) => console.log(l),
+  });
+  const failed = results.filter((r) => !r.ok);
+  console.log(`run ${runId}: ${results.length - failed.length}/${results.length} tailored`);
+  if (failed.length) process.exitCode = 1;
+}
+
 const commands: Record<string, () => Promise<void>> = {
+  tailor: tailorCmd,
   fetch: () => fetchCmd(false),
   rank: () => fetchCmd(true),
   ping,

@@ -1,6 +1,4 @@
 import { useState, type Key } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { getSettings } from "@/lib/ops";
 import { Button, Chip, Tab, Tabs } from "@heroui/react";
 import { LinkButton } from "@/components/LinkButton";
 import {
@@ -15,9 +13,11 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
-import { JobCard } from "@/components/JobCard";
+import { JobList, JobRow } from "@/components/JobRow";
+import { PAGE_TABS } from "@/components/pageTabs";
+import { useRankedInbox } from "@/components/nav";
 import { ErrorNote, Loading } from "@/components/States";
-import { INBOX_STATUSES, WAITING_STATUSES } from "@/lib/api";
+import { WAITING_STATUSES, type JobCardRow } from "@/lib/api";
 import { useCards, useSetStatus } from "@/lib/queries";
 
 type TabKey = "ranked" | "waiting" | "out";
@@ -30,14 +30,8 @@ const EMPTY = {
 
 export function Inbox() {
   const [tab, setTab] = useState<TabKey>("ranked");
-  const rankedAll = useCards("ranked", INBOX_STATUSES);
-  const settings = useQuery({ queryKey: ["settings"], queryFn: getSettings });
-  const minScore = settings.data?.settings.minScoreInInbox ?? 0;
-  // "Minimum score shown in Inbox" (Settings → Search & sources); lower-scored jobs stay out of Ranked.
-  const ranked = {
-    ...rankedAll,
-    data: rankedAll.data?.filter((j) => (j.overall ?? 0) >= minScore),
-  };
+  // "Minimum score shown in Inbox" (Settings → Search & sources) is applied inside the hook.
+  const ranked = useRankedInbox();
   const waiting = useCards("waiting", WAITING_STATUSES);
   const out = useCards("out", ["skipped"]);
   const set = useSetStatus();
@@ -54,35 +48,47 @@ export function Inbox() {
     </div>
   );
 
+  const triage = (job: JobCardRow) => (
+    <>
+      <Button
+        size="sm"
+        color="primary"
+        variant="flat"
+        startContent={<Star size={14} />}
+        onPress={() => set.mutate({ id: job.id, status: "shortlisted" })}
+      >
+        Shortlist
+      </Button>
+      <Button
+        size="sm"
+        variant="light"
+        startContent={<X size={14} />}
+        onPress={() => set.mutate({ id: job.id, status: "dismissed" })}
+      >
+        Dismiss
+      </Button>
+      <LinkButton
+        size="sm"
+        variant="light"
+        isIconOnly
+        href={job.url}
+        external
+        aria-label="Open posting"
+      >
+        <ExternalLink size={15} />
+      </LinkButton>
+    </>
+  );
+
   return (
     <>
-      <PageHeader
-        title="Inbox"
-        description="New roles, scored against your facts bank and ranked by fit."
-        actions={
-          <LinkButton
-            href="/add"
-            color="primary"
-            aria-label="Add job"
-            className="min-w-10 px-0 font-medium sm:px-4"
-            startContent={<Plus size={18} />}
-          >
-            <span className="hidden sm:inline">Add job</span>
-          </LinkButton>
-        }
-      />
+      <PageHeader title="Inbox" description="New roles, ranked by fit against your resume." />
       <Tabs
         aria-label="Inbox view"
-        variant="underlined"
-        color="primary"
+        {...PAGE_TABS}
+        classNames={{ ...PAGE_TABS.classNames, base: `${PAGE_TABS.classNames.base} mb-4` }}
         selectedKey={tab}
         onSelectionChange={(k: Key) => setTab(k as TabKey)}
-        classNames={{
-          base: "mb-5 w-full border-b border-divider",
-          tabList: "gap-6 p-0",
-          tab: "h-11 max-w-fit px-0",
-          cursor: "w-full",
-        }}
       >
         <Tab key="ranked" title={tabTitle("ranked", "Ranked", ranked.data?.length)} />
         <Tab key="waiting" title={tabTitle("waiting", "Waiting", waiting.data?.length)} />
@@ -116,14 +122,23 @@ export function Inbox() {
               : "Jobs removed by your filters or by a failed gate show up here with the reason."}
         </EmptyState>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <JobList
+          label={
+            tab === "ranked"
+              ? "Ranked jobs"
+              : tab === "waiting"
+                ? "Waiting jobs"
+                : "Filtered-out jobs"
+          }
+        >
           {q.data.map((job) =>
             tab === "out" ? (
-              <JobCard
+              <JobRow
                 key={job.id}
                 job={job}
+                from="/"
                 note={
-                  <p className="rounded-medium bg-default-100 px-3 py-2 text-small text-default-600">
+                  <p className="rounded-medium bg-default-100 px-3 py-1.5 text-small text-default-600">
                     <span className="font-medium text-foreground">
                       {job.skip_kind === "excluded" ? "Excluded: " : "Filtered: "}
                     </span>
@@ -144,43 +159,10 @@ export function Inbox() {
                 }
               />
             ) : (
-              <JobCard
-                key={job.id}
-                job={job}
-                actions={
-                  <>
-                    <Button
-                      size="sm"
-                      color="primary"
-                      startContent={<Star size={14} />}
-                      onPress={() => set.mutate({ id: job.id, status: "shortlisted" })}
-                    >
-                      Shortlist
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      startContent={<X size={14} />}
-                      onPress={() => set.mutate({ id: job.id, status: "dismissed" })}
-                    >
-                      Dismiss
-                    </Button>
-                    <LinkButton
-                      size="sm"
-                      variant="light"
-                      href={job.url}
-                      external
-                      className="ml-auto"
-                      endContent={<ExternalLink size={14} />}
-                    >
-                      Open posting
-                    </LinkButton>
-                  </>
-                }
-              />
+              <JobRow key={job.id} job={job} from="/" actions={triage(job)} />
             ),
           )}
-        </div>
+        </JobList>
       )}
     </>
   );

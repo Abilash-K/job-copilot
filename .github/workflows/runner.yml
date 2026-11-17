@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: "fetch | rank | ping"
+        description: "fetch | rank | tailor | ping"
         default: fetch
         required: true
       sources:
@@ -17,6 +17,13 @@ on:
         required: false
       user_id:
         description: "Supabase user id (optional; default = every profile)"
+        required: false
+      job_ids:
+        description: "kind=tailor: comma-separated job ids"
+        required: false
+      mode:
+        description: "kind=tailor: full | cover"
+        default: full
         required: false
 
 concurrency:
@@ -35,14 +42,30 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Run
+      # Tailoring compiles LaTeX (spec 8.4): latexmk/pdflatex for templates/resume/resume.cls, Poppler for
+      # pdfinfo/pdftotext. ~1 min; only installed for tailor runs to save Actions minutes.
+      - name: Install LaTeX + Poppler
+        if: inputs.kind == 'tailor'
         run: |
-          args=("${{ inputs.kind }}")
-          if [ "${{ inputs.kind }}" = "fetch" ]; then args+=(--source "${{ inputs.sources || 'all' }}"); fi
-          if [ -n "${{ inputs.run_id }}" ]; then args+=(--run-id "${{ inputs.run_id }}"); fi
-          if [ -n "${{ inputs.user_id }}" ]; then args+=(--user "${{ inputs.user_id }}"); fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends latexmk texlive-latex-base \
+            texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended poppler-utils
+      - name: Run
+        # Inputs reach the shell through env vars, never inline ${{ }} (no script injection).
+        run: |
+          args=("$IN_KIND")
+          if [ "$IN_KIND" = "fetch" ]; then args+=(--source "${IN_SOURCES:-all}"); fi
+          if [ "$IN_KIND" = "tailor" ]; then args+=(--job "$IN_JOB_IDS" --mode "${IN_MODE:-full}"); fi
+          if [ -n "$IN_RUN_ID" ]; then args+=(--run-id "$IN_RUN_ID"); fi
+          if [ -n "$IN_USER_ID" ]; then args+=(--user "$IN_USER_ID"); fi
           pnpm --filter @jc/runner start "${args[@]}"
         env:
+          IN_KIND: ${{ inputs.kind }}
+          IN_SOURCES: ${{ inputs.sources }}
+          IN_JOB_IDS: ${{ inputs.job_ids }}
+          IN_MODE: ${{ inputs.mode }}
+          IN_RUN_ID: ${{ inputs.run_id }}
+          IN_USER_ID: ${{ inputs.user_id }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
