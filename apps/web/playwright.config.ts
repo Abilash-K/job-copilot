@@ -12,7 +12,11 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
-    command: "pnpm exec vite --port 5199 --strictPort --host 127.0.0.1",
+    // E2E_PROD=1 tests the real production bundle (vite build + preview); default is the dev server.
+    command: process.env.E2E_PROD
+      ? "pnpm exec vite build && pnpm exec vite preview --port 5199 --strictPort --host 127.0.0.1"
+      : "pnpm exec vite --port 5199 --strictPort --host 127.0.0.1",
+    timeout: 180_000,
     url: "http://127.0.0.1:5199",
     reuseExistingServer: !process.env.CI,
     env: {

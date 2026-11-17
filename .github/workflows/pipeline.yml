@@ -41,6 +41,10 @@ jobs:
         run: deno run --allow-read scripts/deno-smoke.ts "file://$PWD/supabase/functions/jobs/handler.js"
       - run: pnpm --filter @jc/web exec playwright install --with-deps chromium webkit
       - run: pnpm test:e2e
+      - name: Smoke-test the production bundle (catches build-only breakage the dev server hides)
+        run: pnpm --filter @jc/web exec playwright test e2e/smoke.spec.ts e2e/phase1.spec.ts --project=desktop
+        env:
+          E2E_PROD: "1"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

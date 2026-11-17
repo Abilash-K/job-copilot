@@ -19,18 +19,8 @@ export default defineConfig({
     ],
   },
   build: {
-    rollupOptions: {
-      output: {
-        // Keep the UI kit and its React Aria / Framer Motion deps out of the app chunk.
-        manualChunks: (id) =>
-          /node_modules\/.*(@heroui|@react-aria|@react-stately|@internationalized|framer-motion)/.test(
-            id,
-          )
-            ? "ui"
-            : /node_modules\/.*(@supabase|@tanstack|react-router|react-dom)/.test(id)
-              ? "vendor"
-              : undefined,
-      },
-    },
+    // No manualChunks: a hand-written split put `react` and HeroUI in different chunks with a circular
+    // import, so HeroUI ran before React existed ("reading 'createContext'") — a blank page in production.
+    chunkSizeWarningLimit: 1200,
   },
 });
