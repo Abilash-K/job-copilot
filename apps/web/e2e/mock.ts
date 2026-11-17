@@ -101,6 +101,9 @@ export async function mockBackend(page: Page) {
   /** Phase 3: tailored documents, keyed by job id (empty by default → "No tailored documents yet"). */
   const documents: Record<string, Record<string, unknown>[]> = {};
   const dispatches: unknown[] = [];
+  // Phase 5 state
+  const statusEvents: { job_id: string; to_status: string; at: string }[] = [];
+  const followUps: Record<string, unknown>[] = [];
   const param = (u: URL, k: string) => u.searchParams.get(k);
   const byId = (u: URL) =>
     jobs.find((j) => `eq.${j.id}` === (param(u, "id") ?? param(u, "job_id")));
@@ -188,6 +191,15 @@ export async function mockBackend(page: Page) {
       return route.fulfill({ json: { outcome: "cached" } });
     }
     if (path === "/rest/v1/job_cards") {
+      if (param(u, "id") && !byId(u))
+        return route.fulfill({
+          status: 406,
+          json: {
+            code: "PGRST116",
+            message: "Cannot coerce the result to a single JSON object",
+            details: "The result contains 0 rows",
+          },
+        });
       if (param(u, "id")) return reply(route, [byId(u)], obj);
       const st = (param(u, "status") ?? "").replace(/^in\.\(|\)$/g, "").split(",");
       return reply(
@@ -243,6 +255,32 @@ export async function mockBackend(page: Page) {
         j ? [{ source: "manual", url: j.url, seen_at: new Date().toISOString() }] : [],
         obj,
       );
+    }
+    if (path === "/rest/v1/applications" && req.method() === "PATCH") {
+      const j = byId(u)!;
+      Object.assign(j, req.postDataJSON());
+      followUps.push({ job_id: j.id, action: "snooze", ...req.postDataJSON() });
+      return route.fulfill({ status: 204, body: "" });
+    }
+    if (path === "/rest/v1/applications" && !param(u, "job_id")) {
+      // Phase 5 funnel: every application's date.
+      return reply(
+        route,
+        jobs.filter((j) => j.applied_at).map((j) => ({ job_id: j.id, applied_at: j.applied_at })),
+        obj,
+      );
+    }
+    if (path === "/rest/v1/status_events") return reply(route, statusEvents, obj);
+    if (path === "/rest/v1/rpc/log_follow_up") {
+      const b = req.postDataJSON();
+      const j = jobs.find((x) => x.id === b.p_job_id)!;
+      Object.assign(j, {
+        follow_up_on: b.p_next,
+        followed_up_at: new Date().toISOString(),
+        follow_up_count: ((j as { follow_up_count?: number }).follow_up_count ?? 0) + 1,
+      });
+      followUps.push({ job_id: j.id, action: "log", next: b.p_next });
+      return route.fulfill({ status: 204, body: "" });
     }
     if (path === "/rest/v1/applications") {
       const j = byId(u);
@@ -372,7 +410,18 @@ export async function mockBackend(page: Page) {
     }
     return route.fulfill({ status: 404, json: { message: `unmocked ${req.method()} ${path}` } });
   });
-  return { jobs, profile, auth, runs, sourceState, watchlist, dispatches, documents };
+  return {
+    jobs,
+    profile,
+    auth,
+    runs,
+    sourceState,
+    watchlist,
+    dispatches,
+    documents,
+    statusEvents,
+    followUps,
+  };
 }
 
 export async function expectNoHorizontalScroll(page: Page) {

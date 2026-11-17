@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Chip, Input, Textarea } from "@heroui/react";
 import { CircleAlert, CircleCheck, FileCode2, Save, TriangleAlert, UserRound } from "lucide-react";
 import { validateZones } from "@jc/core/browser";
+import { InstallApp } from "@/components/InstallApp";
 import { PageHeader } from "@/components/PageHeader";
 import { SettingsNav } from "@/components/SettingsNav";
 import { SectionCard } from "@/components/SectionCard";
@@ -66,10 +67,13 @@ export function Settings() {
         }
       />
       <SettingsNav />
+      <div className="mb-5 max-w-4xl empty:hidden">
+        <InstallApp />
+      </div>
       {q.isLoading ? (
         <Loading rows={2} />
       ) : q.error ? (
-        <ErrorNote error={q.error} />
+        <ErrorNote error={q.error} onRetry={() => void q.refetch()} />
       ) : (
         <form
           id="profile-form"

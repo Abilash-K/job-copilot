@@ -282,7 +282,7 @@ export function Runs() {
           {health.isLoading ? (
             <Loading />
           ) : health.error ? (
-            <ErrorNote error={health.error} />
+            <ErrorNote error={health.error} onRetry={() => void health.refetch()} />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {health.data!.map((h) => (
@@ -318,7 +318,7 @@ export function Runs() {
           {runs.isLoading ? (
             <Loading />
           ) : runs.error ? (
-            <ErrorNote error={runs.error} />
+            <ErrorNote error={runs.error} onRetry={() => void runs.refetch()} />
           ) : !runs.data?.length ? (
             <EmptyState icon={Activity} title="No runs yet">
               Press Fetch now, or wait for the next scheduled run.

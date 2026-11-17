@@ -28,6 +28,10 @@ export interface JobCardRow {
   applied_at: string | null;
   channel: string | null;
   follow_up_on: string | null;
+  /** Phase 5 (absent until the phase5 migration is applied). */
+  followed_up_at?: string | null;
+  follow_up_count?: number | null;
+  application_notes?: string | null;
 }
 
 export interface ScoreDetail {
@@ -82,6 +86,7 @@ export const WAITING_STATUSES: JobStatus[] = ["new"];
 export const SHORTLIST_STATUSES: JobStatus[] = ["shortlisted", "tailored"];
 export const TRACKER_STATUSES: JobStatus[] = [
   "applied",
+  "screening",
   "interview",
   "offer",
   "rejected",
@@ -126,6 +131,10 @@ export async function getJobDetail(id: string): Promise<JobDetail> {
       .eq("job_id", id)
       .maybeSingle(),
   ]);
+  // PGRST116 = zero rows for .single(); 22P02 = malformed uuid in the URL. Both mean "no such job".
+  const code = (card.error as { code?: string } | null)?.code;
+  if (code === "PGRST116" || code === "22P02")
+    throw Object.assign(new Error("Job not found"), { code: "not_found" });
   return {
     job: {
       ...(check(card) as JobCardRow),

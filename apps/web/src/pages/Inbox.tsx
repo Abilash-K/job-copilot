@@ -1,8 +1,10 @@
 import { useState, type Key } from "react";
-import { Button, Chip, Tab, Tabs } from "@heroui/react";
+import { Alert, Button, Chip, Tab, Tabs } from "@heroui/react";
+import { Link as RouterLink } from "react-router-dom";
 import { LinkButton } from "@/components/LinkButton";
 import {
   ExternalLink,
+  BellRing,
   Filter,
   Hourglass,
   Inbox as InboxIcon,
@@ -17,7 +19,8 @@ import { JobList, JobRow } from "@/components/JobRow";
 import { PAGE_TABS } from "@/components/pageTabs";
 import { useRankedInbox } from "@/components/nav";
 import { ErrorNote, Loading } from "@/components/States";
-import { WAITING_STATUSES, type JobCardRow } from "@/lib/api";
+import { TRACKER_STATUSES, WAITING_STATUSES, type JobCardRow } from "@/lib/api";
+import { todayIso } from "@/lib/format";
 import { useCards, useSetStatus } from "@/lib/queries";
 
 type TabKey = "ranked" | "waiting" | "out";
@@ -36,6 +39,12 @@ export function Inbox() {
   const out = useCards("out", ["skipped"]);
   const set = useSetStatus();
   const q = tab === "ranked" ? ranked : tab === "waiting" ? waiting : out;
+  // Follow-up reminders (Phase 5): applications due for a check-in, surfaced where you start the day.
+  const tracker = useCards("tracker", TRACKER_STATUSES);
+  const dueFollowUps =
+    tracker.data?.filter(
+      (r) => r.status === "applied" && r.follow_up_on && r.follow_up_on <= todayIso(),
+    ).length ?? 0;
 
   const tabTitle = (key: TabKey, label: string, count?: number) => (
     <div className="flex items-center gap-2">
@@ -83,6 +92,20 @@ export function Inbox() {
   return (
     <>
       <PageHeader title="Inbox" description="New roles, ranked by fit against your resume." />
+      {dueFollowUps > 0 && (
+        <Alert
+          className="mb-4"
+          color="warning"
+          variant="faded"
+          icon={<BellRing size={20} />}
+          title={`${dueFollowUps} application${dueFollowUps > 1 ? "s" : ""} due a follow-up`}
+          endContent={
+            <RouterLink to="/tracker" className="shrink-0 text-small font-medium text-warning-700">
+              Open Tracker
+            </RouterLink>
+          }
+        />
+      )}
       <Tabs
         aria-label="Inbox view"
         {...PAGE_TABS}
@@ -97,7 +120,7 @@ export function Inbox() {
       {q.isLoading ? (
         <Loading />
       ) : q.error ? (
-        <ErrorNote error={q.error} />
+        <ErrorNote error={q.error} onRetry={() => void q.refetch()} />
       ) : !q.data?.length ? (
         <EmptyState
           icon={EMPTY[tab].icon}
@@ -116,7 +139,7 @@ export function Inbox() {
           }
         >
           {tab === "ranked"
-            ? "Paste a job link or description to score it."
+            ? "Press Fetch now to pull new jobs from every source, or paste a job link or description to score it. Jobs below your minimum score are hidden (Settings → Search & sources)."
             : tab === "waiting"
               ? "Jobs waiting for a free-model scoring slot show up here."
               : "Jobs removed by your filters or by a failed gate show up here with the reason."}

@@ -1,4 +1,4 @@
-import { Alert, Card, CardBody, Skeleton } from "@heroui/react";
+import { Alert, Button, Card, CardBody, Skeleton } from "@heroui/react";
 
 export const Loading = ({ rows = 3 }: { rows?: number }) => (
   <div className="grid gap-4" aria-busy="true" aria-label="Loading">
@@ -20,11 +20,28 @@ export const Loading = ({ rows = 3 }: { rows?: number }) => (
   </div>
 );
 
-export const ErrorNote = ({ error }: { error: unknown }) => (
-  <Alert
-    color="danger"
-    variant="faded"
-    title="Something went wrong"
-    description={(error as Error)?.message ?? "Please try again."}
-  />
-);
+/** Error state with a plain-language hint and, when given, a Retry button. */
+export const ErrorNote = ({ error, onRetry }: { error: unknown; onRetry?: () => void }) => {
+  const msg = (error as Error)?.message ?? "";
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  const network = offline || /failed to fetch|network|load failed/i.test(msg);
+  return (
+    <Alert
+      color="danger"
+      variant="faded"
+      title={network ? "Can't reach the server" : "Something went wrong"}
+      description={
+        network
+          ? "Check your connection, then try again."
+          : msg || "Please try again. If it keeps happening, check Runs for errors."
+      }
+      endContent={
+        onRetry && (
+          <Button size="sm" variant="flat" color="danger" onPress={onRetry}>
+            Retry
+          </Button>
+        )
+      }
+    />
+  );
+};

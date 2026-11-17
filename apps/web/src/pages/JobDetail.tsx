@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Skeleton } from "@heroui/react";
-import { ShieldAlert } from "lucide-react";
+import { SearchX, ShieldAlert } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
+import { LinkButton } from "@/components/LinkButton";
 import { PageHeader } from "@/components/PageHeader";
 import { JobDetailView } from "@/components/JobDetailView";
 import { MarkAppliedDialog } from "@/components/MarkAppliedDialog";
@@ -39,11 +41,29 @@ export function JobDetail() {
         </div>
       </>
     );
+  const notFound = (q.error as { code?: string } | null)?.code === "not_found";
+  if (notFound)
+    return (
+      <>
+        <PageHeader title="Job" back={parent} />
+        <EmptyState
+          icon={SearchX}
+          title="Job not found"
+          action={
+            <LinkButton href={parent} color="primary" variant="flat">
+              Back
+            </LinkButton>
+          }
+        >
+          It may have been removed, or the link is out of date.
+        </EmptyState>
+      </>
+    );
   if (q.error || !q.data)
     return (
       <>
         <PageHeader title="Job" back={parent} />
-        <ErrorNote error={q.error} />
+        <ErrorNote error={q.error} onRetry={() => void q.refetch()} />
       </>
     );
   const { job } = q.data;
