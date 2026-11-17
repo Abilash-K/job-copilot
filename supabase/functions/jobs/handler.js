@@ -159,8 +159,8 @@ var util;
     }
     return keys;
   };
-  util2.find = (arr, checker) => {
-    for (const item of arr) {
+  util2.find = (arr2, checker) => {
+    for (const item of arr2) {
       if (checker(item))
         return item;
     }
@@ -4484,12 +4484,12 @@ function isInvalidCodepoint(n) {
 var CHARREF = /&(#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)/gu;
 function replaceCharref(s) {
   if (s[0] === "#") {
-    const num = s[1] === "x" || s[1] === "X" ? parseInt(s.slice(2).replace(/;$/, ""), 16) : parseInt(s.slice(1).replace(/;$/, ""), 10);
-    const invalid = INVALID_CHARREFS.get(num);
+    const num2 = s[1] === "x" || s[1] === "X" ? parseInt(s.slice(2).replace(/;$/, ""), 16) : parseInt(s.slice(1).replace(/;$/, ""), 10);
+    const invalid = INVALID_CHARREFS.get(num2);
     if (invalid !== void 0) return invalid;
-    if (num >= 55296 && num <= 57343 || num > 1114111) return "\uFFFD";
-    if (isInvalidCodepoint(num)) return "";
-    return String.fromCodePoint(num);
+    if (num2 >= 55296 && num2 <= 57343 || num2 > 1114111) return "\uFFFD";
+    if (isInvalidCodepoint(num2)) return "";
+    return String.fromCodePoint(num2);
   }
   const table = entityTable();
   const whole = table.get(s);
@@ -5203,8 +5203,8 @@ function location(jp) {
   const locs = Array.isArray(jp.jobLocation) ? jp.jobLocation : jp.jobLocation ? [jp.jobLocation] : [];
   const parts = locs.map((l) => {
     const a = l.address ?? {};
-    const country = typeof a.addressCountry === "object" ? str(a.addressCountry.name) : str(a.addressCountry);
-    return [str(a.addressLocality), str(a.addressRegion), country].filter(Boolean).join(", ");
+    const country2 = typeof a.addressCountry === "object" ? str(a.addressCountry.name) : str(a.addressCountry);
+    return [str(a.addressLocality), str(a.addressRegion), country2].filter(Boolean).join(", ");
   }).filter(Boolean);
   return parts.length ? [...new Set(parts)].join(" / ") : void 0;
 }
@@ -5513,6 +5513,19 @@ var ApifySiteSchema = external_exports.object({
   startFeeUsd: external_exports.number().min(0).default(5e-3),
   detailMode: external_exports.boolean().default(false)
 });
+var APIFY_LINKEDIN_RECOMMENDED = {
+  actorId: "valig/linkedin-jobs-scraper",
+  input: {
+    keywords: "{{query}}",
+    location: "{{location}}",
+    urlParam: [{ key: "f_TPR", value: "r259200" }],
+    limit: "{{maxItems}}"
+  },
+  maxItems: 25,
+  pricePer1000: 0.4,
+  startFeeUsd: 1e-3,
+  detailMode: false
+};
 var AppSettingsSchema = FiltersSchema.extend({
   queries: external_exports.array(external_exports.string().min(2)).default([
     "business analyst",
@@ -5540,7 +5553,7 @@ var AppSettingsSchema = FiltersSchema.extend({
       naukri: ApifySiteSchema.default({}),
       indeed: ApifySiteSchema.default({}),
       wellfound: ApifySiteSchema.default({}),
-      linkedin: ApifySiteSchema.default({})
+      linkedin: ApifySiteSchema.default(APIFY_LINKEDIN_RECOMMENDED)
     }).default({})
   }).default({}),
   dailyLlmRequests: external_exports.number().int().min(1).max(1e3).default(45),
@@ -5735,6 +5748,779 @@ var OpenRouterClient = class {
   }
 };
 
+// packages/sources/src/apify/index.ts
+var ApifyActorConfigSchema = external_exports.object({
+  actorId: external_exports.string().min(3),
+  // "username/actor-name" or "username~actor-name" or actor id
+  /** JSON input template. Placeholders: {{query}}, {{location}}, {{maxItems}}, {{days}}, {{remote}} */
+  input: external_exports.record(external_exports.string(), external_exports.unknown()),
+  maxItems: external_exports.number().int().min(1).max(200).default(25),
+  /** USD per 1,000 result items (list mode). */
+  pricePer1000: external_exports.number().min(0).default(1),
+  /** USD per actor start (platform/compute minimum). */
+  startFeeUsd: external_exports.number().min(0).default(5e-3),
+  detailMode: external_exports.boolean().default(false),
+  enabled: external_exports.boolean().default(false)
+});
+var MappedSchema = external_exports.object({
+  url: external_exports.string().url(),
+  title: external_exports.string().min(2),
+  company: external_exports.string().min(1)
+});
+
+// packages/sources/src/linkedin/helpers.ts
+var ATTRS = String.raw`(?:[^>"']|"[^"]*"|'[^']*')*`;
+
+// packages/sources/src/watchlist/http.ts
+var defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function headerOrUndefined(res, name) {
+  const v = res.headers?.get(name);
+  return v ? v : void 0;
+}
+async function rawRequest(url, opts) {
+  const headers = {
+    "User-Agent": USER_AGENT,
+    Accept: opts.accept ?? "application/json"
+  };
+  if (opts.conditional?.etag) headers["If-None-Match"] = opts.conditional.etag;
+  if (opts.conditional?.lastModified) headers["If-Modified-Since"] = opts.conditional.lastModified;
+  const retries = opts.retries ?? 2;
+  for (let attempt = 0; ; attempt++) {
+    let res;
+    try {
+      const init = { headers, redirect: "follow" };
+      if (typeof AbortSignal !== "undefined" && "timeout" in AbortSignal) {
+        init.signal = AbortSignal.timeout(opts.timeoutMs);
+      }
+      res = await opts.fetch(url, init);
+    } catch (err) {
+      const name = err?.name;
+      if (name === "TimeoutError" || name === "AbortError") {
+        throw new SourceError("timeout", `Timed out after ${opts.timeoutMs} ms: ${url}`);
+      }
+      throw new SourceError(
+        "network",
+        `Network error for ${url}: ${err?.message ?? err}`
+      );
+    }
+    const retryable = res.status === 429 || res.status >= 500;
+    if (retryable && attempt < retries) {
+      await opts.sleep(2e3 * 2 ** attempt);
+      continue;
+    }
+    return res;
+  }
+}
+function errorFor(res, url) {
+  const s = res.status;
+  if (s === 404) return new SourceError("not_found", `Not found (bad board slug?): ${url}`, s);
+  if (s === 401) return new SourceError("auth", `Unauthorized: ${url}`, s);
+  if (s === 403) return new SourceError("blocked", `Forbidden: ${url}`, s);
+  if (s === 429) return new SourceError("rate_limited", `Rate limited after retries: ${url}`, s);
+  if (s >= 500) return new SourceError("network", `Server error ${s}: ${url}`, s);
+  return new SourceError("bad_response", `Unexpected HTTP ${s}: ${url}`, s);
+}
+async function getJson(url, opts) {
+  const res = await rawRequest(url, opts);
+  const etag = headerOrUndefined(res, "etag");
+  const lastModified = headerOrUndefined(res, "last-modified");
+  if (res.status === 304) {
+    return {
+      notModified: true,
+      etag: etag ?? opts.conditional?.etag ?? void 0,
+      lastModified: lastModified ?? opts.conditional?.lastModified ?? void 0
+    };
+  }
+  if (!res.ok) throw errorFor(res, url);
+  const text = await res.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new SourceError("bad_response", `Unparsable JSON from ${url}`, res.status);
+  }
+  return { notModified: false, data, etag, lastModified };
+}
+async function getText(url, opts) {
+  const res = await rawRequest(url, { ...opts, accept: "text/html,application/xhtml+xml" });
+  if (!res.ok) return null;
+  return res.text();
+}
+function validators(r) {
+  return {
+    ...r.etag ? { etag: r.etag } : {},
+    ...r.lastModified ? { lastModified: r.lastModified } : {}
+  };
+}
+
+// packages/sources/src/watchlist/util.ts
+function isRecord(v) {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+function str3(v) {
+  if (typeof v === "string") {
+    const t = v.trim();
+    return t ? t : void 0;
+  }
+  if (typeof v === "number" && Number.isFinite(v)) return String(v);
+  return void 0;
+}
+function num(v) {
+  return typeof v === "number" && Number.isFinite(v) ? v : void 0;
+}
+function arr(v) {
+  return Array.isArray(v) ? v : [];
+}
+var NAMED = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: "\xA0"
+};
+function decodeEntities(s) {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code) => {
+    if (code[0] === "#") {
+      const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1));
+      return Number.isFinite(n) && n > 0 && n < 1114112 ? String.fromCodePoint(n) : m;
+    }
+    return NAMED[code.toLowerCase()] ?? m;
+  });
+}
+function isoDate2(v) {
+  if (typeof v === "number" && Number.isFinite(v)) {
+    const d2 = new Date(v);
+    return Number.isNaN(d2.getTime()) ? void 0 : d2.toISOString().slice(0, 10);
+  }
+  const s = str3(v);
+  if (!s) return void 0;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? void 0 : d.toISOString().slice(0, 10);
+}
+var regionNames;
+function countryName(code) {
+  if (!code) return void 0;
+  if (!/^[a-z]{2}$/i.test(code)) return code;
+  if (regionNames === void 0) {
+    try {
+      regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+    } catch {
+      regionNames = null;
+    }
+  }
+  try {
+    return regionNames?.of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+}
+function locationHaystack(parts) {
+  const seen = /* @__PURE__ */ new Set();
+  for (const p of parts) {
+    const t = p?.trim().toLowerCase();
+    if (t) seen.add(t);
+  }
+  return [...seen].join(" | ");
+}
+function workModeFromText(text) {
+  if (/\bremote\b|work from home|\bwfh\b/i.test(text)) return "remote";
+  if (/\bhybrid\b/i.test(text)) return "hybrid";
+  return void 0;
+}
+function joinLocations(parts) {
+  const uniq = [...new Set(parts.filter((p) => !!p))];
+  return uniq.length ? uniq.join("; ") : void 0;
+}
+
+// packages/sources/src/watchlist/adapters/ashby.ts
+var ashby = {
+  ats: "ashby",
+  feedUrl: (slug) => `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}?includeCompensation=true`,
+  boardUrl: (slug) => `https://jobs.ashbyhq.com/${encodeURIComponent(slug)}`,
+  async fetchPostings(ctx) {
+    const res = await getJson(this.feedUrl(ctx.slug), ctx);
+    if (res.notModified) return { postings: [], notModified: true, total: 0, ...validators(res) };
+    if (!isRecord(res.data) || !Array.isArray(res.data.jobs)) {
+      throw new SourceError("bad_response", `Ashby ${ctx.slug}: missing jobs[]`);
+    }
+    const listed = res.data.jobs.filter((j) => !isRecord(j) || j.isListed !== false);
+    const postings = listed.flatMap((j) => {
+      const p = mapAshby(j, ctx.company, ctx.slug);
+      return p ? [p] : [];
+    });
+    return { postings, notModified: false, total: listed.length, ...validators(res) };
+  }
+};
+var EMPLOYMENT = {
+  FullTime: "Full-time",
+  PartTime: "Part-time",
+  Intern: "Internship",
+  Contract: "Contract",
+  Temporary: "Temporary"
+};
+function country(addr) {
+  if (!isRecord(addr) || !isRecord(addr.postalAddress)) return void 0;
+  return str3(addr.postalAddress.addressCountry);
+}
+function mapAshby(j, company, slug) {
+  if (!isRecord(j)) return null;
+  const id = str3(j.id);
+  const title = str3(j.title);
+  const url = str3(j.jobUrl) ?? (id ? `https://jobs.ashbyhq.com/${slug}/${id}` : void 0);
+  if (!id || !title || !url) return null;
+  const primary = str3(j.location);
+  const secondary = arr(j.secondaryLocations).filter(isRecord);
+  const secondaryNames = secondary.map((s) => str3(s.location));
+  const countries = [country(j.address), ...secondary.map((s) => country(s.address))];
+  const wt = str3(j.workplaceType)?.toLowerCase();
+  const workMode = wt === "remote" ? "remote" : wt === "hybrid" ? "hybrid" : wt === "onsite" ? "onsite" : void 0;
+  const remote = workMode === "remote" || workMode === void 0 && j.isRemote === true;
+  let salary;
+  const comp = isRecord(j.compensation) ? j.compensation : void 0;
+  const salaryComp = arr(comp?.summaryComponents).filter(isRecord).find((c) => c.compensationType === "Salary");
+  if (salaryComp && (num(salaryComp.minValue) !== void 0 || num(salaryComp.maxValue) !== void 0)) {
+    salary = {
+      ...num(salaryComp.minValue) !== void 0 ? { min: num(salaryComp.minValue) } : {},
+      ...num(salaryComp.maxValue) !== void 0 ? { max: num(salaryComp.maxValue) } : {},
+      ...str3(salaryComp.currencyCode) ? { currency: str3(salaryComp.currencyCode) } : {}
+    };
+  }
+  const empl = str3(j.employmentType);
+  const mode = workMode ?? (remote ? "remote" : void 0);
+  return {
+    job: {
+      source: "watchlist",
+      sourceJobId: `ashby:${slug}:${id}`,
+      url,
+      title,
+      company,
+      location: joinLocations([primary, ...secondaryNames]),
+      ...mode ? { workMode: mode } : {},
+      postedAt: isoDate2(j.publishedAt),
+      employmentType: empl ? EMPLOYMENT[empl] ?? empl : void 0,
+      description: str3(j.descriptionHtml),
+      ...salary ? { salary } : {},
+      active: true,
+      raw: { ats: "ashby", board: slug, id, department: str3(j.department), team: str3(j.team) }
+    },
+    locationText: locationHaystack([
+      primary,
+      ...secondaryNames,
+      ...countries,
+      remote ? "remote" : void 0
+    ]),
+    remote
+  };
+}
+
+// packages/sources/src/watchlist/adapters/greenhouse.ts
+var greenhouse = {
+  ats: "greenhouse",
+  feedUrl: (slug) => `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs?content=true`,
+  boardUrl: (slug) => `https://job-boards.greenhouse.io/${encodeURIComponent(slug)}`,
+  async fetchPostings(ctx) {
+    const res = await getJson(this.feedUrl(ctx.slug), ctx);
+    if (res.notModified) return { postings: [], notModified: true, total: 0, ...validators(res) };
+    if (!isRecord(res.data) || !Array.isArray(res.data.jobs)) {
+      throw new SourceError("bad_response", `Greenhouse ${ctx.slug}: missing jobs[]`);
+    }
+    const postings = res.data.jobs.flatMap((j) => {
+      const p = mapGreenhouse(j, ctx.company, ctx.slug);
+      return p ? [p] : [];
+    });
+    return { postings, notModified: false, total: res.data.jobs.length, ...validators(res) };
+  }
+};
+function mapGreenhouse(j, company, slug) {
+  if (!isRecord(j)) return null;
+  const id = str3(j.id);
+  const title = str3(j.title);
+  const url = str3(j.absolute_url);
+  if (!id || !title || !url) return null;
+  const locName = isRecord(j.location) ? str3(j.location.name) : void 0;
+  const offices = arr(j.offices).filter(isRecord);
+  const officeLocs = offices.map((o) => str3(o.location) ?? str3(o.name));
+  const content = str3(j.content);
+  const mode = locName ? workModeFromText(locName) : void 0;
+  return {
+    job: {
+      source: "watchlist",
+      sourceJobId: `greenhouse:${slug}:${id}`,
+      url,
+      title,
+      company,
+      location: locName ?? joinLocations(officeLocs),
+      ...mode ? { workMode: mode } : {},
+      postedAt: isoDate2(j.first_published) ?? isoDate2(j.updated_at),
+      description: content ? decodeEntities(content) : void 0,
+      active: true,
+      raw: {
+        ats: "greenhouse",
+        board: slug,
+        id,
+        departments: arr(j.departments).filter(isRecord).map((d) => str3(d.name)).filter(Boolean)
+      }
+    },
+    locationText: locationHaystack([locName, ...officeLocs]),
+    remote: mode === "remote"
+  };
+}
+
+// packages/sources/src/watchlist/adapters/lever.ts
+var lever = {
+  ats: "lever",
+  feedUrl: (slug) => `https://api.lever.co/v0/postings/${encodeURIComponent(slug)}?mode=json`,
+  boardUrl: (slug) => `https://jobs.lever.co/${encodeURIComponent(slug)}`,
+  async fetchPostings(ctx) {
+    const res = await getJson(this.feedUrl(ctx.slug), ctx);
+    if (res.notModified) return { postings: [], notModified: true, total: 0, ...validators(res) };
+    if (!Array.isArray(res.data)) {
+      throw new SourceError("bad_response", `Lever ${ctx.slug}: expected an array of postings`);
+    }
+    const postings = res.data.flatMap((j) => {
+      const p = mapLever(j, ctx.company, ctx.slug);
+      return p ? [p] : [];
+    });
+    return { postings, notModified: false, total: res.data.length, ...validators(res) };
+  }
+};
+function mapLever(j, company, slug) {
+  if (!isRecord(j)) return null;
+  const id = str3(j.id);
+  const title = str3(j.text);
+  const url = str3(j.hostedUrl);
+  if (!id || !title || !url) return null;
+  const cat = isRecord(j.categories) ? j.categories : {};
+  const primary = str3(cat.location);
+  const all = arr(cat.allLocations).map(str3);
+  const country2 = countryName(str3(j.country));
+  const wt = str3(j.workplaceType)?.toLowerCase();
+  const workMode = wt === "remote" || wt === "hybrid" || wt === "onsite" ? wt : void 0;
+  const parts = [];
+  const desc = str3(j.description);
+  if (desc) parts.push(desc);
+  for (const l of arr(j.lists).filter(isRecord)) {
+    const head = str3(l.text);
+    const body = str3(l.content);
+    if (head || body)
+      parts.push(`${head ? `<h3>${head}</h3>` : ""}${body ? `<ul>${body}</ul>` : ""}`);
+  }
+  const additional = str3(j.additional);
+  if (additional) parts.push(additional);
+  const sr = isRecord(j.salaryRange) ? j.salaryRange : void 0;
+  const salary = sr && (num(sr.min) !== void 0 || num(sr.max) !== void 0) ? {
+    ...num(sr.min) !== void 0 ? { min: num(sr.min) } : {},
+    ...num(sr.max) !== void 0 ? { max: num(sr.max) } : {},
+    ...str3(sr.currency) ? { currency: str3(sr.currency) } : {}
+  } : void 0;
+  return {
+    job: {
+      source: "watchlist",
+      sourceJobId: `lever:${slug}:${id}`,
+      url,
+      title,
+      company,
+      location: joinLocations([primary, ...all]),
+      ...workMode ? { workMode } : {},
+      postedAt: isoDate2(num(j.createdAt)),
+      employmentType: str3(cat.commitment),
+      description: parts.length ? parts.join("\n") : void 0,
+      ...salary ? { salary } : {},
+      active: true,
+      raw: { ats: "lever", board: slug, id, team: str3(cat.team), department: str3(cat.department) }
+    },
+    locationText: locationHaystack([
+      primary,
+      ...all,
+      country2,
+      wt === "remote" ? "remote" : void 0
+    ]),
+    remote: workMode === "remote"
+  };
+}
+
+// packages/sources/src/watchlist/adapters/smartrecruiters.ts
+var PAGE = 100;
+var smartrecruiters = {
+  ats: "smartrecruiters",
+  feedUrl: (slug) => `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(slug)}/postings?limit=${PAGE}`,
+  boardUrl: (slug) => `https://careers.smartrecruiters.com/${encodeURIComponent(slug)}`,
+  async fetchPostings(ctx) {
+    const first = await getJson(this.feedUrl(ctx.slug), ctx);
+    if (first.notModified)
+      return { postings: [], notModified: true, total: 0, ...validators(first) };
+    const page1 = parsePage(first.data, ctx.slug);
+    const items = [...page1.content];
+    const total = page1.totalFound;
+    for (let page = 1; page < ctx.maxPages && items.length < total; page++) {
+      await ctx.sleep(1e3);
+      const url = `${this.feedUrl(ctx.slug)}&offset=${page * PAGE}`;
+      const next = await getJson(url, { ...ctx, conditional: {} });
+      if (next.notModified) break;
+      const parsed = parsePage(next.data, ctx.slug);
+      if (!parsed.content.length) break;
+      items.push(...parsed.content);
+    }
+    const postings = items.flatMap((j) => {
+      const p = mapSmartRecruiters(j, ctx.company, ctx.slug);
+      return p ? [p] : [];
+    });
+    return { postings, notModified: false, total, ...validators(first) };
+  },
+  async enrich(posting, ctx) {
+    const id = isRecord(posting.job.raw) ? str3(posting.job.raw.id) : void 0;
+    if (!id) return posting;
+    const url = `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(ctx.slug)}/postings/${encodeURIComponent(id)}`;
+    const res = await getJson(url, { ...ctx, conditional: {} });
+    if (res.notModified || !isRecord(res.data)) return posting;
+    return { ...posting, job: applyDetail(posting.job, res.data) };
+  }
+};
+function parsePage(data, slug) {
+  if (!isRecord(data) || !Array.isArray(data.content)) {
+    throw new SourceError("bad_response", `SmartRecruiters ${slug}: missing content[]`);
+  }
+  return { content: data.content, totalFound: num(data.totalFound) ?? data.content.length };
+}
+function mapSmartRecruiters(j, company, slug) {
+  if (!isRecord(j)) return null;
+  const id = str3(j.id);
+  const title = str3(j.name);
+  if (!id || !title) return null;
+  const loc = isRecord(j.location) ? j.location : {};
+  const city = str3(loc.city);
+  const region = str3(loc.region);
+  const country2 = countryName(str3(loc.country));
+  const remote = loc.remote === true;
+  const workMode = remote ? "remote" : loc.hybrid === true ? "hybrid" : "onsite";
+  const display = [city, region, country2].filter(Boolean).join(", ") || void 0;
+  const toe = isRecord(j.typeOfEmployment) ? str3(j.typeOfEmployment.label) : void 0;
+  return {
+    job: {
+      source: "watchlist",
+      sourceJobId: `smartrecruiters:${slug}:${id}`,
+      // Canonical public URL; the detail call replaces it with postingUrl (adds the title slug).
+      url: `https://jobs.smartrecruiters.com/${encodeURIComponent(slug)}/${encodeURIComponent(id)}`,
+      title,
+      company,
+      location: display,
+      workMode,
+      postedAt: isoDate2(j.releasedDate),
+      employmentType: toe,
+      active: true,
+      raw: { ats: "smartrecruiters", board: slug, id, refNumber: str3(j.refNumber) }
+    },
+    locationText: locationHaystack([
+      city,
+      region,
+      country2,
+      str3(loc.fullLocation),
+      remote ? "remote" : void 0
+    ]),
+    remote
+  };
+}
+var SECTION_ORDER = [
+  "companyDescription",
+  "jobDescription",
+  "qualifications",
+  "additionalInformation"
+];
+function applyDetail(job, d) {
+  const sections = isRecord(d.jobAd) && isRecord(d.jobAd.sections) ? d.jobAd.sections : {};
+  const html = SECTION_ORDER.flatMap((k) => {
+    const s = sections[k];
+    if (!isRecord(s)) return [];
+    const text = str3(s.text);
+    if (!text) return [];
+    const title = str3(s.title);
+    return [`${title ? `<h3>${title}</h3>` : ""}${text}`];
+  }).join("\n");
+  const postingUrl = str3(d.postingUrl);
+  return {
+    ...job,
+    ...postingUrl ? { url: postingUrl } : {},
+    ...html ? { description: html } : {},
+    ...d.active === false ? { active: false } : {}
+  };
+}
+
+// packages/sources/src/watchlist/adapters/workable.ts
+var workable = {
+  ats: "workable",
+  feedUrl: (slug) => `https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(slug)}?details=true`,
+  boardUrl: (slug) => `https://apply.workable.com/${encodeURIComponent(slug)}/`,
+  async fetchPostings(ctx) {
+    const res = await getJson(this.feedUrl(ctx.slug), ctx);
+    if (res.notModified) return { postings: [], notModified: true, total: 0, ...validators(res) };
+    if (!isRecord(res.data) || !Array.isArray(res.data.jobs)) {
+      throw new SourceError("bad_response", `Workable ${ctx.slug}: missing jobs[]`);
+    }
+    const postings = res.data.jobs.flatMap((j) => {
+      const p = mapWorkable(j, ctx.company, ctx.slug);
+      return p ? [p] : [];
+    });
+    return { postings, notModified: false, total: res.data.jobs.length, ...validators(res) };
+  }
+};
+function mapWorkable(j, company, slug) {
+  if (!isRecord(j)) return null;
+  const id = str3(j.shortcode);
+  const title = str3(j.title);
+  const url = str3(j.url) ?? str3(j.shortlink) ?? (id ? `https://apply.workable.com/j/${id}` : void 0);
+  if (!id || !title || !url) return null;
+  const locs = arr(j.locations).filter(isRecord);
+  const locNames = locs.map(
+    (l) => [str3(l.city), str3(l.region), str3(l.country)].filter(Boolean).join(", ")
+  );
+  const primary = [str3(j.city), str3(j.state), str3(j.country)].filter(Boolean).join(", ");
+  const remote = j.telecommuting === true;
+  return {
+    job: {
+      source: "watchlist",
+      sourceJobId: `workable:${slug}:${id}`,
+      url,
+      title,
+      company,
+      location: joinLocations([primary || void 0, ...locNames.map((n) => n || void 0)]),
+      ...remote ? { workMode: "remote" } : {},
+      postedAt: isoDate2(j.published_on) ?? isoDate2(j.created_at),
+      employmentType: str3(j.employment_type),
+      description: str3(j.description),
+      active: true,
+      raw: { ats: "workable", board: slug, id, department: str3(j.department) }
+    },
+    locationText: locationHaystack([primary, ...locNames, remote ? "remote" : void 0]),
+    remote
+  };
+}
+
+// packages/sources/src/watchlist/poll.ts
+var ADAPTERS = {
+  greenhouse,
+  lever,
+  ashby,
+  smartrecruiters,
+  workable
+};
+function adapterContext(entry, opts) {
+  const f = opts.fetch ?? globalThis.fetch;
+  if (!f) throw new SourceError("network", "No fetch implementation available");
+  return {
+    slug: entry.boardSlug.trim(),
+    company: entry.company,
+    fetch: f,
+    sleep: opts.sleep ?? defaultSleep,
+    timeoutMs: opts.timeoutMs ?? 15e3,
+    maxPages: opts.maxPages ?? 10,
+    conditional: { etag: entry.lastEtag ?? null, lastModified: entry.lastModified ?? null }
+  };
+}
+
+// packages/sources/src/watchlist/detect.ts
+var SLUG = "([A-Za-z0-9][A-Za-z0-9_.-]*)";
+var PATTERNS = [
+  {
+    ats: "greenhouse",
+    re: new RegExp(
+      `boards(?:-api)?\\.greenhouse\\.io/embed/job_board(?:/js)?\\?(?:[^"'\\s<>]*?&)?for=${SLUG}`,
+      "gi"
+    )
+  },
+  { ats: "greenhouse", re: new RegExp(`boards-api\\.greenhouse\\.io/v1/boards/${SLUG}`, "gi") },
+  {
+    ats: "greenhouse",
+    re: new RegExp(`(?:job-boards|boards)(?:\\.eu)?\\.greenhouse\\.io/(?!embed\\b)${SLUG}`, "gi")
+  },
+  { ats: "lever", re: new RegExp(`api\\.lever\\.co/v0/postings/${SLUG}`, "gi") },
+  { ats: "lever", re: new RegExp(`jobs\\.lever\\.co/${SLUG}`, "gi") },
+  { ats: "ashby", re: new RegExp(`api\\.ashbyhq\\.com/posting-api/job-board/${SLUG}`, "gi") },
+  { ats: "ashby", re: new RegExp(`jobs\\.ashbyhq\\.com/(?!api\\b)${SLUG}`, "gi") },
+  {
+    ats: "smartrecruiters",
+    re: new RegExp(`api\\.smartrecruiters\\.com/v1/companies/${SLUG}`, "gi")
+  },
+  {
+    ats: "smartrecruiters",
+    re: new RegExp(
+      `(?:careers|jobs)\\.smartrecruiters\\.com/(?!(?:external-referrals|oneclick-ui|ui|static)\\b)${SLUG}`,
+      "gi"
+    )
+  },
+  {
+    ats: "workable",
+    re: new RegExp(`apply\\.workable\\.com/api/v\\d+/(?:widget/)?accounts/${SLUG}`, "gi")
+  },
+  { ats: "workable", re: new RegExp(`apply\\.workable\\.com/(?!(?:api|j)\\b)${SLUG}`, "gi") },
+  {
+    ats: "workable",
+    re: /(?:^|[/"'\s.])(?!(?:www|apply|jobs|api|help|resources|careers|static|blog)\.)([a-z0-9][a-z0-9-]*)\.workable\.com/gi
+  }
+];
+function cleanSlug(raw) {
+  return raw.replace(/[.]+$/, "");
+}
+function findAtsReferences(text) {
+  const hay = text.replace(/\\\//g, "/").replace(/&amp;/g, "&");
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const { ats, re } of PATTERNS) {
+    re.lastIndex = 0;
+    for (const m of hay.matchAll(re)) {
+      const slug = m[1] ? cleanSlug(m[1]) : "";
+      if (!slug) continue;
+      const key = `${ats}:${slug.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ ats, boardSlug: slug });
+    }
+  }
+  return out;
+}
+function normaliseUrl(input) {
+  const s = input.trim();
+  if (!s) return null;
+  try {
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`);
+  } catch {
+    return null;
+  }
+}
+async function confirmBoard(candidate, opts = {}) {
+  const adapter = ADAPTERS[candidate.ats];
+  try {
+    const ctx = adapterContext(
+      { company: candidate.boardSlug, boardSlug: candidate.boardSlug },
+      { ...opts, maxPages: 1 }
+    );
+    const res = await adapter.fetchPostings(ctx);
+    if (candidate.ats === "smartrecruiters" && res.total === 0) return { ok: false, total: 0 };
+    return { ok: true, total: res.total };
+  } catch (e) {
+    return { ok: false, total: 0, timedOut: e.code === "timeout" };
+  }
+}
+async function detectAts(careersUrl, opts = {}) {
+  const url = normaliseUrl(careersUrl);
+  if (!url) return null;
+  const sleep2 = opts.sleep ?? defaultSleep;
+  let candidates = findAtsReferences(`${url.host}${url.pathname}${url.search}`);
+  if (!candidates.length) {
+    const f = opts.fetch ?? globalThis.fetch;
+    if (!f) return null;
+    let html;
+    try {
+      html = await getText(url.toString(), {
+        fetch: f,
+        sleep: sleep2,
+        timeoutMs: opts.timeoutMs ?? 15e3,
+        retries: 0
+      });
+    } catch {
+      return null;
+    }
+    if (!html) return null;
+    candidates = findAtsReferences(html);
+  }
+  if (opts.skipConfirm) return candidates[0] ?? null;
+  let slow = null;
+  for (const [i, c] of candidates.slice(0, 3).entries()) {
+    if (i > 0) await sleep2(1e3);
+    const r = await confirmBoard(c, { ...opts, sleep: sleep2 });
+    if (r.ok) return c;
+    slow ??= r.timedOut ? c : null;
+  }
+  return slow ? { ...slow, unconfirmed: true } : null;
+}
+
+// packages/sources/src/watchlist/bulk.ts
+var GENERIC_LABELS = /* @__PURE__ */ new Set([
+  "www",
+  "careers",
+  "career",
+  "jobs",
+  "job",
+  "apply",
+  "boards",
+  "job-boards",
+  "join",
+  "work",
+  "hire",
+  "talent",
+  "recruiting",
+  "en",
+  "in",
+  "co",
+  "com",
+  "io",
+  "ai",
+  "app"
+]);
+var ATS_HOSTS = /(greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|workable\.com|myworkdayjobs\.com)$/i;
+var titleCase = (s) => s.split(/[-_.\s]+/).filter(Boolean).map((w) => w.length <= 3 && /^[a-z]+$/.test(w) && w !== "the" ? w.toUpperCase() : w).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+function guessCompany(url, slug) {
+  let host = "";
+  try {
+    host = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase();
+  } catch {
+  }
+  if (host && !ATS_HOSTS.test(host)) {
+    const labels = host.split(".").filter((l) => !GENERIC_LABELS.has(l));
+    const name = labels.length > 1 ? labels[labels.length - 2] : labels[0];
+    if (name) return titleCase(name);
+  }
+  return slug ? titleCase(slug.replace(/\d+$/, "") || slug) : host || url;
+}
+async function detectMany(lines, opts = {}) {
+  const detect = opts.detect ?? detectAts;
+  const sleep2 = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const out = [];
+  for (const [i, line] of lines.entries()) {
+    if (i > 0) await sleep2(opts.pauseMs ?? 1500);
+    try {
+      const hit = await detect(line.url, opts);
+      out.push(
+        hit ? {
+          url: line.url,
+          ok: true,
+          ats: hit.ats,
+          boardSlug: hit.boardSlug,
+          ...hit.unconfirmed ? { unconfirmed: true } : {},
+          company: line.company ?? guessCompany(line.url, hit.boardSlug)
+        } : {
+          url: line.url,
+          ok: false,
+          company: line.company ?? guessCompany(line.url),
+          error: "No supported ATS found (Greenhouse, Lever, Ashby, SmartRecruiters, Workable). Workday and custom sites aren't supported."
+        }
+      );
+    } catch (e) {
+      out.push({
+        url: line.url,
+        ok: false,
+        company: line.company ?? guessCompany(line.url),
+        error: e.message
+      });
+    }
+  }
+  return out;
+}
+
+// packages/sources/src/index.ts
+var SourceError = class extends Error {
+  constructor(code, message, status) {
+    super(message);
+    this.code = code;
+    this.status = status;
+    this.name = "SourceError";
+  }
+  code;
+  status;
+};
+var USER_AGENT = "JobHuntCopilot/0.2 (personal job tracker; low volume)";
+
 // supabase/functions-src/fetchPosting.ts
 var UA = "JobHuntCopilot/0.1 (personal job tracker; manual add)";
 var PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|0\.0\.0\.0|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?|\[?f[cd][0-9a-f]{2}:)/i;
@@ -5797,7 +6583,14 @@ var ScoreSchema = external_exports.object({
   jobId: external_exports.string().uuid(),
   force: external_exports.boolean().optional()
 });
-var Body = external_exports.discriminatedUnion("action", [AddSchema, ScoreSchema]);
+var DetectSchema = external_exports.object({
+  action: external_exports.literal("detect_ats"),
+  /** "URL" or "Company, URL" lines, already split by the client. Small batches: Edge wall-clock. */
+  lines: external_exports.array(
+    external_exports.object({ url: external_exports.string().trim().min(4).max(500), company: external_exports.string().max(200).optional() })
+  ).min(1).max(10)
+});
+var Body = external_exports.discriminatedUnion("action", [AddSchema, ScoreSchema, DetectSchema]);
 var json = (body, status = 200) => ({ status, body });
 async function handle(rawBody, db, env, fetchImpl = fetch) {
   const parsed = Body.safeParse(rawBody);
@@ -5806,6 +6599,20 @@ async function handle(rawBody, db, env, fetchImpl = fetch) {
   const body = parsed.data;
   const repo = new SupabaseRepo(db);
   const llm = () => new OpenRouterClient({ ...configFromEnv(env), fetchImpl });
+  if (body.action === "detect_ats") {
+    const safeFetch = (input, init) => {
+      checkUrl(String(input instanceof Request ? input.url : input));
+      return fetchImpl(input, init);
+    };
+    const results = await detectMany(
+      body.lines.map((l) => ({
+        ...l,
+        url: /^https?:\/\//i.test(l.url) ? l.url : `https://${l.url}`
+      })),
+      { fetch: safeFetch, pauseMs: 1e3 }
+    );
+    return json({ results });
+  }
   if (body.action === "score") {
     const r = await scoreJob(repo, llm(), body.jobId, { force: body.force });
     return json(r, r.outcome === "not_found" ? 404 : 200);

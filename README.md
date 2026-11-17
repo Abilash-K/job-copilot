@@ -57,6 +57,21 @@ the app's **Tailor** button through `dispatch-run`) or locally with `pnpm runner
 - Output: `docs/{user}/{job}/cv_v{n}.pdf|.tex` and `cover_v{n}.pdf|.tex` in Storage, plus a `documents` row with
   the edit diff, gaps, ATS report and before → after scores.
 
+**Coverage & reliability** (Phase 4):
+
+- **Watchlist growth:** Settings → Watchlist → _Detect ATS_ (one careers URL) or _Bulk import_ (paste up to 50
+  URLs, optionally `Company, URL`). Detection runs server-side in the `jobs` Edge Function (`action:"detect_ats"`,
+  2 URLs per call, private addresses refused); each hit is confirmed against its public feed before you add it.
+  A board whose feed is merely slow (Lever) shows as "not confirmed" instead of "not found".
+- **LinkedIn backup:** when the guest connector ends a cloud run `blocked_in_cloud`, the Apify actor in
+  Settings → Apify → _LinkedIn backup_ runs in the same run (budget-guarded, ≤ LinkedIn's runs/day). The guest
+  connector is re-probed once a day; local runs (`pnpm runner fetch --source linkedin`) never use the backup.
+  Actor choice: `docs/apify-actor-report.md` §6 (`valig/linkedin-jobs-scraper`, off until you switch it on).
+- **Health alerts:** a source with 0 results or a total failure 2 runs in a row turns red (badge on Runs, banner,
+  card). Watchlist empties don't count (its feeds are filtered to BA titles). An Apify actor whose output stops
+  mapping is flagged `schema_mismatch` with a "swap the actor" link. Every source runs in isolation: one throwing,
+  misconfigured or out of budget never stops the others (`runner/src/orchestrate.test.ts`).
+
 **OpenRouter**: set `OPENROUTER_API_KEY`, then `pnpm runner models` to list current `:free` models, choose some, set `MODEL_TRIAGE` (and `_TAILOR`, `_REVIEW`), then `pnpm llm:ping`.
 
 **Deploy the frontend** (static): Cloudflare Pages or Vercel, root `apps/web`, build `pnpm build`, output `apps/web/dist`. SPA fallbacks (`_redirects`, `vercel.json`) are included.

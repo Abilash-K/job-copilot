@@ -6,10 +6,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { mapApifyItem, type ApifySite } from "./index.js";
 
-const fixture = (name: string) =>
-  JSON.parse(
+/** A fixture is one item, or a list whose first item carries the expectations. */
+const fixture = (name: string) => {
+  const v = JSON.parse(
     readFileSync(new URL(`./__fixtures__/${name}.json`, import.meta.url), "utf8"),
-  ) as Record<string, unknown>;
+  ) as Record<string, unknown> | Record<string, unknown>[];
+  return Array.isArray(v) ? v[0]! : v;
+};
 
 const cases: {
   site: ApifySite;
@@ -40,6 +43,20 @@ const cases: {
       location: "Chennai",
       postedAt: "2026-11-16",
       employmentType: "Full Time, Permanent",
+    },
+    description: true,
+  },
+  {
+    site: "linkedin",
+    file: "linkedin-valig",
+    expected: {
+      source: "apify-linkedin",
+      sourceJobId: "4491154150",
+      title: "Sr Business Analyst – ServiceNow",
+      company: "iBeris Software Solutions",
+      location: "Chennai, Tamil Nadu, India",
+      postedAt: "2026-11-17",
+      employmentType: "Full-time",
     },
     description: true,
   },
@@ -92,5 +109,14 @@ describe("apify actors: real output fixtures map to RawJob", () => {
     expect(() => new URL(job.url)).not.toThrow();
     expect(job.postedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     if (description) expect(job.description?.length ?? 0).toBeGreaterThan(50);
+  });
+});
+
+describe("linkedin backup fixture: every trial item maps", () => {
+  it("maps all items of linkedin-valig", () => {
+    const items = JSON.parse(
+      readFileSync(new URL("./__fixtures__/linkedin-valig.json", import.meta.url), "utf8"),
+    ) as Record<string, unknown>[];
+    for (const it of items) expect(mapApifyItem("linkedin", it).source).toBe("apify-linkedin");
   });
 });

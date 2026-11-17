@@ -12,6 +12,24 @@ const ApifySiteSchema = z.object({
   detailMode: z.boolean().default(false),
 });
 
+/**
+ * Recommended LinkedIn backup actor (Phase 4 comparison, docs/apify-actor-report.md §6). Runs only when
+ * the free LinkedIn connector is blocked from the cloud; off until the owner switches it on.
+ */
+export const APIFY_LINKEDIN_RECOMMENDED = {
+  actorId: "valig/linkedin-jobs-scraper",
+  input: {
+    keywords: "{{query}}",
+    location: "{{location}}",
+    urlParam: [{ key: "f_TPR", value: "r259200" }],
+    limit: "{{maxItems}}",
+  },
+  maxItems: 25,
+  pricePer1000: 0.4,
+  startFeeUsd: 0.001,
+  detailMode: false,
+};
+
 export const AppSettingsSchema = FiltersSchema.extend({
   queries: z
     .array(z.string().min(2))
@@ -47,7 +65,7 @@ export const AppSettingsSchema = FiltersSchema.extend({
           naukri: ApifySiteSchema.default({}),
           indeed: ApifySiteSchema.default({}),
           wellfound: ApifySiteSchema.default({}),
-          linkedin: ApifySiteSchema.default({}),
+          linkedin: ApifySiteSchema.default(APIFY_LINKEDIN_RECOMMENDED),
         })
         .default({}),
     })

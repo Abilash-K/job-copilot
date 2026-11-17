@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Activity, Inbox, KanbanSquare, Settings, Star, type LucideIcon } from "lucide-react";
 import { INBOX_STATUSES, SHORTLIST_STATUSES, TRACKER_STATUSES } from "@/lib/api";
-import { getSettings } from "@/lib/ops";
+import { getSettings, isRed, listSourceHealth, sourceEnabled } from "@/lib/ops";
 import { useCards } from "@/lib/queries";
 import { todayIso } from "@/lib/format";
 
@@ -35,8 +35,20 @@ export function useNavCounts(): Record<string, number | undefined> {
   const shortlist = useCards("shortlist", SHORTLIST_STATUSES);
   const tracker = useCards("tracker", TRACKER_STATUSES);
   const today = todayIso();
+  // Source health alerts: red sources show as a badge on Runs (Phase 4).
+  const health = useQuery({ queryKey: ["health"], queryFn: listSourceHealth, staleTime: 60_000 });
+  const settings = useQuery({ queryKey: ["settings"], queryFn: getSettings });
+  const red = settings.data
+    ? health.data?.filter((h) => sourceEnabled(settings.data!.settings, h.source) && isRed(h))
+        .length
+    : undefined;
   const due = tracker.data?.filter(
     (r) => r.status === "applied" && r.follow_up_on && r.follow_up_on <= today,
   ).length;
-  return { "/": inbox.data?.length, "/shortlist": shortlist.data?.length, "/tracker": due };
+  return {
+    "/": inbox.data?.length,
+    "/shortlist": shortlist.data?.length,
+    "/tracker": due,
+    "/runs": red || undefined,
+  };
 }

@@ -118,6 +118,27 @@ export async function mockBackend(page: Page) {
     const path = u.pathname;
     if (path === "/functions/v1/jobs") {
       const b = req.postDataJSON();
+      if (b.action === "detect_ats") {
+        // Phase 4: greenhouse/lever URLs are detected, everything else is "not found".
+        const results = (b.lines as { url: string; company?: string }[]).map((l) => {
+          const m = l.url.match(/(greenhouse\.io|lever\.co)\/([\w-]+)/);
+          return m
+            ? {
+                url: l.url,
+                ok: true,
+                ats: m[1]!.startsWith("greenhouse") ? "greenhouse" : "lever",
+                boardSlug: m[2],
+                company: l.company ?? m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1),
+              }
+            : {
+                url: l.url,
+                ok: false,
+                company: l.company ?? "Unknown",
+                error: "No supported ATS found",
+              };
+        });
+        return route.fulfill({ json: { results } });
+      }
       if (b.action === "add") {
         const same = jobs.find(
           (j) =>

@@ -4,6 +4,7 @@ import {
   createApifySource,
   estimateCost,
   mapApifyItem,
+  mapValidated,
   renderInput,
   type BudgetLedger,
 } from "./index.js";
@@ -135,5 +136,23 @@ describe("apify", () => {
     expect(() => mapApifyItem("indeed", { foo: 1 })).toThrow(
       /doesn't match expected shape.*Sample/,
     );
+  });
+
+  it("drops an odd malformed item but flags schema_mismatch when most items stop validating", () => {
+    const good = {
+      title: "Business Analyst",
+      companyName: "Zoho",
+      jdURL: "https://www.naukri.com/job-listings-ba-zoho-chennai-1",
+    };
+    expect(mapValidated("naukri", "a/b", [good, good, { foo: 1 }])).toHaveLength(2);
+    expect(mapValidated("naukri", "a/b", [])).toEqual([]);
+    let err: { code?: string; message?: string } = {};
+    try {
+      mapValidated("naukri", "a/b", [good, { foo: 1 }, { bar: 2 }]);
+    } catch (e) {
+      err = e as typeof err;
+    }
+    expect(err.code).toBe("schema_mismatch");
+    expect(err.message).toMatch(/a\/b output stopped validating \(2 of 3.*Sample/);
   });
 });

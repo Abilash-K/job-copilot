@@ -5683,6 +5683,19 @@ var ApifySiteSchema = external_exports.object({
   startFeeUsd: external_exports.number().min(0).default(5e-3),
   detailMode: external_exports.boolean().default(false)
 });
+var APIFY_LINKEDIN_RECOMMENDED = {
+  actorId: "valig/linkedin-jobs-scraper",
+  input: {
+    keywords: "{{query}}",
+    location: "{{location}}",
+    urlParam: [{ key: "f_TPR", value: "r259200" }],
+    limit: "{{maxItems}}"
+  },
+  maxItems: 25,
+  pricePer1000: 0.4,
+  startFeeUsd: 1e-3,
+  detailMode: false
+};
 var AppSettingsSchema = FiltersSchema.extend({
   queries: external_exports.array(external_exports.string().min(2)).default([
     "business analyst",
@@ -5710,7 +5723,7 @@ var AppSettingsSchema = FiltersSchema.extend({
       naukri: ApifySiteSchema.default({}),
       indeed: ApifySiteSchema.default({}),
       wellfound: ApifySiteSchema.default({}),
-      linkedin: ApifySiteSchema.default({})
+      linkedin: ApifySiteSchema.default(APIFY_LINKEDIN_RECOMMENDED)
     }).default({})
   }).default({}),
   dailyLlmRequests: external_exports.number().int().min(1).max(1e3).default(45),
@@ -6194,6 +6207,28 @@ function mapApifyItem(site, item) {
     raw: item
   };
 }
+function mapValidated(site, actorId, items) {
+  const out = [];
+  let firstError;
+  for (const it of items) {
+    try {
+      out.push(mapApifyItem(site, it));
+    } catch (e) {
+      firstError ??= e.message;
+    }
+  }
+  const bad = items.length - out.length;
+  if (items.length > 0 && bad * 2 > items.length) {
+    throw new SourceError(
+      "schema_mismatch",
+      `Actor ${actorId} output stopped validating (${bad} of ${items.length} items unusable). ${firstError ?? ""}`.slice(
+        0,
+        900
+      )
+    );
+  }
+  return out;
+}
 var TERMINAL = /* @__PURE__ */ new Set(["SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"]);
 function createApifySource(o) {
   const id = `apify-${o.site}`;
@@ -6255,7 +6290,7 @@ function createApifySource(o) {
       });
       if (run2.status !== "SUCCEEDED")
         throw new SourceError("bad_response", `Apify run ${run2.id} ended ${run2.status}`);
-      return items.map((it) => mapApifyItem(o.site, it));
+      return mapValidated(o.site, o.config.actorId, items);
     },
     async health() {
       if (!o.token) return { ok: false, status: "bad_credentials", note: "APIFY_TOKEN not set" };
@@ -7916,6 +7951,8 @@ var USER_AGENT = "JobHuntCopilot/0.2 (personal job tracker; low volume)";
 var FREE_SOURCES = ["linkedin", "adzuna", "freehire"];
 var APIFY_SOURCES = ["apify-naukri", "apify-indeed", "apify-wellfound"];
 var ALL_SOURCES = ["watchlist", ...FREE_SOURCES, ...APIFY_SOURCES];
+var FALLBACKS = { linkedin: "apify-linkedin" };
+var RED_AFTER = 2;
 var monthKey = (d = /* @__PURE__ */ new Date()) => d.toISOString().slice(0, 7);
 var dayIST = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
 function supabaseLedger(db, userId, runId) {
@@ -7942,19 +7979,35 @@ function supabaseLedger(db, userId, runId) {
 async function buildSources(db, userId, runId, settings, env, fetchImpl) {
   const s = settings.sources;
   const out = {};
-  if (s.linkedin.enabled) out.linkedin = createLinkedInSource({ fetch: fetchImpl });
-  if (s.freehire.enabled) out.freehire = createFreehireSource({ fetch: fetchImpl });
+  const errors = {};
+  const attempt = async (id, make) => {
+    try {
+      const src = await make();
+      if (src) out[id] = src;
+    } catch (e) {
+      errors[id] = `setup failed: ${e.message}`;
+    }
+  };
+  if (s.linkedin.enabled)
+    await attempt("linkedin", async () => createLinkedInSource({ fetch: fetchImpl }));
+  if (s.freehire.enabled)
+    await attempt("freehire", async () => createFreehireSource({ fetch: fetchImpl }));
   if (s.adzuna.enabled && env.ADZUNA_APP_ID && env.ADZUNA_APP_KEY) {
-    out.adzuna = createAdzunaSource({
-      appId: env.ADZUNA_APP_ID,
-      appKey: env.ADZUNA_APP_KEY,
-      fetch: fetchImpl
-    });
+    await attempt(
+      "adzuna",
+      async () => createAdzunaSource({
+        appId: env.ADZUNA_APP_ID,
+        appKey: env.ADZUNA_APP_KEY,
+        fetch: fetchImpl
+      })
+    );
   }
   if (s.watchlist.enabled) {
-    const { data } = await db.from("watchlist").select("id,company,ats,board_slug,last_etag").eq("user_id", userId).eq("enabled", true);
-    if (data?.length) {
-      out.watchlist = createWatchlistSource(
+    await attempt("watchlist", async () => {
+      const { data, error } = await db.from("watchlist").select("id,company,ats,board_slug,last_etag").eq("user_id", userId).eq("enabled", true);
+      if (error) throw new Error(error.message);
+      if (!data?.length) return void 0;
+      return createWatchlistSource(
         data.map((w) => ({
           company: w.company,
           ats: w.ats,
@@ -7986,26 +8039,29 @@ async function buildSources(db, userId, runId, settings, env, fetchImpl) {
           }
         }
       );
-    }
+    });
   }
   const cap2 = Math.min(
     Number(env.APIFY_MONTHLY_BUDGET_USD ?? s.apify.monthlyBudgetUsd),
     s.apify.monthlyBudgetUsd
   );
-  for (const site of ["naukri", "indeed", "wellfound"]) {
+  for (const site of ["naukri", "indeed", "wellfound", "linkedin"]) {
     const cfg = s.apify[site];
     if (cfg.enabled && cfg.actorId && env.APIFY_TOKEN) {
-      out[`apify-${site}`] = createApifySource({
-        token: env.APIFY_TOKEN,
-        site,
-        config: cfg,
-        monthlyCapUsd: cap2,
-        ledger: supabaseLedger(db, userId, runId),
-        fetch: fetchImpl
-      });
+      await attempt(
+        `apify-${site}`,
+        async () => createApifySource({
+          token: env.APIFY_TOKEN,
+          site,
+          config: ApifyActorConfigSchema.parse(cfg),
+          monthlyCapUsd: cap2,
+          ledger: supabaseLedger(db, userId, runId),
+          fetch: fetchImpl
+        })
+      );
     }
   }
-  return out;
+  return { sources: out, errors };
 }
 var toInput = (r) => ({
   source: r.source,
@@ -8022,6 +8078,22 @@ var toInput = (r) => ({
   description: r.description ?? null,
   active: r.active
 });
+function nextHealth(id, st, prev, codes) {
+  const prevErr = prev?.consecutive_errors ?? 0;
+  const prevEmpty = prev?.consecutive_empty ?? 0;
+  if (codes.has("budget_exceeded") && st.fetched === 0)
+    return {
+      status: "budget_paused",
+      success: false,
+      consecutiveErrors: prevErr,
+      consecutiveEmpty: prevEmpty
+    };
+  const failedAll = st.errors.length > 0 && st.fetched === 0;
+  const consecutiveErrors = failedAll ? prevErr + 1 : 0;
+  const consecutiveEmpty = id !== "watchlist" && st.fetched === 0 ? prevEmpty + 1 : 0;
+  const status = codes.has("schema_mismatch") ? "schema_mismatch" : codes.has("blocked") || id === "linkedin" && consecutiveEmpty >= RED_AFTER ? "blocked_in_cloud" : failedAll || consecutiveEmpty >= RED_AFTER || consecutiveErrors >= RED_AFTER ? "degraded" : "ok";
+  return { status, success: !failedAll, consecutiveErrors, consecutiveEmpty };
+}
 async function runForUser(opts) {
   const { db, userId } = opts;
   const t0 = Date.now();
@@ -8053,10 +8125,12 @@ async function runForUser(opts) {
     if (error) throw new Error(error.message);
     runId = data.id;
   }
-  const repo = new SupabaseRepo(db, userId);
-  const available = await buildSources(db, userId, runId, settings, opts.env, opts.fetch);
+  const repo = opts.repo ?? new SupabaseRepo(db, userId);
+  const built = opts.makeSources ? await opts.makeSources() : await buildSources(db, userId, runId, settings, opts.env, opts.fetch);
+  const available = built.sources;
   const result = { runId, sources: {}, rank: null };
   const newIds = [];
+  const today = dayIST();
   const progress = async (status = "running") => {
     const total = Object.values(result.sources);
     await db.from("runs").update({
@@ -8075,17 +8149,27 @@ async function runForUser(opts) {
       ...status !== "running" ? { finished_at: (/* @__PURE__ */ new Date()).toISOString() } : {}
     }).eq("id", runId);
   };
-  for (const id of opts.sources) {
-    const st = { fetched: 0, new: 0, dupes: 0, filtered: 0, closed: 0, errors: [] };
-    result.sources[id] = st;
+  const linkedinQueries = () => (
+    // ≤ 4 queries per run (decision 4): every query for Chennai; remote-India comes from the other sources.
+    settings.queries.slice(0, settings.sources.linkedin.maxQueries).map((q2) => ({
+      query: q2,
+      location: settings.sources.linkedin.location,
+      remote: false
+    }))
+  );
+  const queriesFor = (id) => id === "watchlist" ? [{ query: "", location: "", remote: false }] : id === "linkedin" || id === "apify-linkedin" ? linkedinQueries() : settings.queries.flatMap(
+    (q2) => settings.searchLocations.map((l) => ({ query: q2, ...l }))
+  );
+  const runSource = async (id, st) => {
     const src = available[id];
     if (!src) {
-      st.skipped = "disabled or not configured";
-      continue;
+      st.skipped = built.errors[id] ?? "disabled or not configured";
+      if (built.errors[id]) st.errors.push(built.errors[id]);
+      return null;
     }
     if (outOfTime()) {
       st.skipped = "out of time";
-      continue;
+      return null;
     }
     const { data: got } = await db.rpc("claim_source", {
       p_user: userId,
@@ -8095,32 +8179,26 @@ async function runForUser(opts) {
     if (!got) {
       st.skipped = "another run is fetching this source";
       log(`${id}: locked, skipped`);
-      continue;
+      return null;
     }
-    const { data: state } = await db.from("source_state").select("*").eq("user_id", userId).eq("source", id).single();
-    const today = dayIST();
-    const runsToday = state?.runs_today_date === today ? state.runs_today : 0;
     try {
-      if (id === "linkedin" && runsToday >= settings.sources.linkedin.maxRunsPerDay) {
+      const { data: state } = await db.from("source_state").select("*").eq("user_id", userId).eq("source", id).maybeSingle();
+      const runsToday = state?.runs_today_date === today ? state.runs_today : 0;
+      if (id === "linkedin" && opts.trigger !== "local" && state?.status === "blocked_in_cloud" && runsToday >= 1) {
+        st.skipped = "blocked in the cloud (already checked today)";
+        st.status = "blocked_in_cloud";
+        return "blocked_in_cloud";
+      }
+      if ((id === "linkedin" || id === "apify-linkedin") && runsToday >= settings.sources.linkedin.maxRunsPerDay) {
         st.skipped = `daily limit (${settings.sources.linkedin.maxRunsPerDay} runs) reached`;
-        continue;
+        return null;
       }
       const since = state?.last_window_end ? Date.parse(state.last_window_end) : 0;
       const days = since ? Math.max(1, Math.ceil((Date.now() - since) / 864e5)) : settings.maxJobAgeDays;
       const postedWithinDays = Math.min(days, settings.maxJobAgeDays);
-      let blocked = false;
+      const codes = /* @__PURE__ */ new Set();
       src.resetRun?.();
-      const queries = id === "watchlist" ? [{ query: "", location: "", remote: false }] : id === "linkedin" ? (
-        // ≤ 4 queries per run (decision 4): every query for Chennai; remote-India comes from the other sources.
-        settings.queries.slice(0, settings.sources.linkedin.maxQueries).map((q2) => ({
-          query: q2,
-          location: settings.sources.linkedin.location,
-          remote: false
-        }))
-      ) : settings.queries.flatMap(
-        (q2) => settings.searchLocations.map((l) => ({ query: q2, ...l }))
-      );
-      for (const q2 of queries) {
+      for (const q2 of queriesFor(id)) {
         if (outOfTime()) break;
         let raws = [];
         try {
@@ -8134,9 +8212,8 @@ async function runForUser(opts) {
         } catch (e) {
           const err = e;
           st.errors.push(`${q2.query || id}: ${err.message}`);
-          if (err.code === "blocked") blocked = true;
-          if (err.code === "budget_exceeded" || err.code === "blocked" || err.code === "auth")
-            break;
+          if (err.code) codes.add(err.code);
+          if (["budget_exceeded", "blocked", "auth", "schema_mismatch"].includes(err.code)) break;
           continue;
         }
         st.fetched += raws.length;
@@ -8154,31 +8231,65 @@ async function runForUser(opts) {
           else if (r.outcome === "invalid") st.errors.push(r.error);
         }
       }
-      const failedAll = st.errors.length > 0 && st.fetched === 0;
-      const budget = st.errors.some((e) => e.includes("Apify budget"));
-      const empty = st.fetched === 0 && !failedAll;
-      const consecutiveEmpty = empty ? (state?.consecutive_empty ?? 0) + 1 : 0;
-      const status = budget ? "budget_paused" : blocked || id === "linkedin" && consecutiveEmpty >= 2 ? "blocked_in_cloud" : failedAll || consecutiveEmpty >= 2 ? "degraded" : "ok";
+      const h = nextHealth(id, st, state, codes);
+      st.status = h.status;
       await db.from("source_state").update({
-        status,
+        status: h.status,
         last_run_at: (/* @__PURE__ */ new Date()).toISOString(),
-        ...failedAll ? {} : {
+        ...h.success ? {
           last_success_at: (/* @__PURE__ */ new Date()).toISOString(),
           last_window_end: new Date(t0).toISOString()
-        },
-        last_error: st.errors[0] ?? null,
-        consecutive_errors: failedAll ? (state?.consecutive_errors ?? 0) + 1 : 0,
-        consecutive_empty: consecutiveEmpty,
+        } : {},
+        last_error: st.errors[0]?.slice(0, 1e3) ?? null,
+        consecutive_errors: h.consecutiveErrors,
+        consecutive_empty: h.consecutiveEmpty,
         runs_today: runsToday + 1,
         runs_today_date: today
       }).eq("user_id", userId).eq("source", id);
       log(
-        `${id}: fetched ${st.fetched}, new ${st.new}, dupes ${st.dupes}, filtered ${st.filtered}, errors ${st.errors.length} \u2192 ${status}`
+        `${id}: fetched ${st.fetched}, new ${st.new}, dupes ${st.dupes}, filtered ${st.filtered}, errors ${st.errors.length} \u2192 ${h.status}`
       );
+      return h.status;
     } finally {
       await db.rpc("release_source", { p_user: userId, p_source: id });
-      await progress();
     }
+  };
+  const fresh = () => ({
+    fetched: 0,
+    new: 0,
+    dupes: 0,
+    filtered: 0,
+    closed: 0,
+    errors: []
+  });
+  for (const id of opts.sources) {
+    const st = fresh();
+    result.sources[id] = st;
+    let status = null;
+    try {
+      status = await runSource(id, st);
+    } catch (e) {
+      st.errors.push(`${id}: ${e.message}`);
+      log(`${id}: crashed: ${e.message}`);
+    }
+    const backup = FALLBACKS[id];
+    if (backup && status === "blocked_in_cloud" && opts.trigger !== "local") {
+      const bst = { ...fresh(), fallbackFor: id };
+      result.sources[backup] = bst;
+      if (!available[backup]) {
+        bst.skipped = built.errors[backup] ?? "backup not configured (Settings \u2192 Search & sources \u2192 Apify LinkedIn)";
+        log(`${id}: blocked in the cloud; no backup configured`);
+      } else {
+        log(`${id}: blocked in the cloud \u2192 running backup ${backup}`);
+        try {
+          await runSource(backup, bst);
+        } catch (e) {
+          bst.errors.push(`${backup}: ${e.message}`);
+        }
+      }
+    }
+    await progress().catch(() => {
+    });
   }
   if (opts.llm && !outOfTime()) {
     const { data: waiting } = await db.from("jobs").select("id").eq("user_id", userId).eq("status", "new").order("first_seen").limit(200);
