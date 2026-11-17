@@ -20,7 +20,7 @@ export function verdictTone(verdict: string): Tone {
 
 const STROKE: Record<Tone, string> = {
   success: "stroke-success",
-  primary: "stroke-primary",
+  primary: "stroke-info",
   warning: "stroke-warning",
   danger: "stroke-destructive",
   secondary: "stroke-muted-foreground",

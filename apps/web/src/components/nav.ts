@@ -9,7 +9,7 @@ export const NAV_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/", label: "Inbox", icon: Inbox },
   { to: "/shortlist", label: "Shortlist", icon: Star },
   { to: "/tracker", label: "Tracker", icon: KanbanSquare },
-  { to: "/runs", label: "Runs", icon: Activity },
+  { to: "/runs", label: "Sources", icon: Activity },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 

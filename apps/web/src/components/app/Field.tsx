@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from "react";
 import { cn } from "cn";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -15,7 +16,7 @@ type Common = {
   hideLabel?: boolean;
 };
 
-/** shadcn Label + control + hint/error, wired with ids so getByLabel / screen readers work. */
+/** shadcn Field: label, control, then the error (if any) or the hint. Ids wired for a11y. */
 function FieldShell({
   id,
   label,
@@ -27,9 +28,9 @@ function FieldShell({
   children,
 }: Common & { id: string; children: ReactNode }) {
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <Field data-invalid={error ? true : undefined} className={className}>
       <div className={cn("flex items-center gap-0.5", hideLabel && "sr-only")}>
-        <Label htmlFor={id}>{label}</Label>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
         {/* Outside the <label> so the accessible name stays "Password", not "Password*". */}
         {required && (
           <span aria-hidden className="text-sm text-destructive">
@@ -39,15 +40,11 @@ function FieldShell({
       </div>
       {children}
       {error ? (
-        <p id={`${id}-msg`} className="text-xs text-destructive">
-          {error}
-        </p>
+        <FieldError id={`${id}-msg`}>{error}</FieldError>
       ) : description ? (
-        <p id={`${id}-msg`} className="text-xs text-muted-foreground">
-          {description}
-        </p>
+        <FieldDescription id={`${id}-msg`}>{description}</FieldDescription>
       ) : null}
-    </div>
+    </Field>
   );
 }
 
@@ -69,27 +66,25 @@ export function TextField({
     endAdornment?: ReactNode;
   }) {
   const id = useId();
+  const control = {
+    id,
+    required,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error || description ? `${id}-msg` : undefined,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => onValueChange?.(e.target.value),
+    ...input,
+  };
   return (
     <FieldShell {...{ id, label, description, error, required, className, hideLabel }}>
-      <div className="relative">
-        {startIcon && (
-          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground [&_svg]:size-4">
-            {startIcon}
-          </span>
-        )}
-        <Input
-          id={id}
-          required={required}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error || description ? `${id}-msg` : undefined}
-          className={cn(startIcon && "pl-9", endAdornment && "pr-10")}
-          onChange={(e) => onValueChange?.(e.target.value)}
-          {...input}
-        />
-        {endAdornment && (
-          <span className="absolute top-1/2 right-2 -translate-y-1/2">{endAdornment}</span>
-        )}
-      </div>
+      {startIcon || endAdornment ? (
+        <InputGroup>
+          {startIcon && <InputGroupAddon>{startIcon}</InputGroupAddon>}
+          <InputGroupInput {...control} />
+          {endAdornment && <InputGroupAddon align="inline-end">{endAdornment}</InputGroupAddon>}
+        </InputGroup>
+      ) : (
+        <Input {...control} />
+      )}
     </FieldShell>
   );
 }

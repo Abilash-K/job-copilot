@@ -11,8 +11,8 @@ export function SettingsNav() {
       className="mb-5"
       items={[
         { value: "/settings", title: "Profile", href: "/settings" },
-        { value: "/settings/search", title: "Search & sources", href: "/settings/search" },
-        { value: "/settings/watchlist", title: "Watchlist", href: "/settings/watchlist" },
+        { value: "/settings/search", title: "Job search", href: "/settings/search" },
+        { value: "/settings/watchlist", title: "Companies", href: "/settings/watchlist" },
       ]}
     />
   );

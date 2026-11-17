@@ -104,6 +104,8 @@ export async function mockBackend(page: Page) {
   // Phase 5 state
   const statusEvents: { job_id: string; to_status: string; at: string }[] = [];
   const followUps: Record<string, unknown>[] = [];
+  /** Signed Storage URLs the app asked for (PDF preview / download). */
+  const signed: { file: string; download: string | null }[] = [];
   const param = (u: URL, k: string) => u.searchParams.get(k);
   const byId = (u: URL) =>
     jobs.find((j) => `eq.${j.id}` === (param(u, "id") ?? param(u, "job_id")));
@@ -119,6 +121,12 @@ export async function mockBackend(page: Page) {
     const u = new URL(req.url());
     const obj = (req.headers()["accept"] ?? "").includes("vnd.pgrst.object");
     const path = u.pathname;
+    if (path.startsWith("/storage/v1/object/sign/docs/")) {
+      // Signed URL for a private PDF; `download` sets the saved file name.
+      const file = decodeURIComponent(path.slice("/storage/v1/object/sign/docs/".length));
+      signed.push({ file, download: param(u, "download") });
+      return route.fulfill({ json: { signedURL: `/storage/v1/object/sign/docs/${file}?token=t` } });
+    }
     if (path === "/functions/v1/jobs") {
       const b = req.postDataJSON();
       if (b.action === "detect_ats") {
@@ -421,6 +429,7 @@ export async function mockBackend(page: Page) {
     documents,
     statusEvents,
     followUps,
+    signed,
   };
 }
 

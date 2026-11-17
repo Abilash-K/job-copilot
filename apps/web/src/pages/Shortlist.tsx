@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Send, Star, Undo2 } from "lucide-react";
+import { DocLinks } from "@/components/DocLinks";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { JobList, JobRow } from "@/components/JobRow";
@@ -35,6 +36,7 @@ export function Shortlist() {
               from="/shortlist"
               actions={
                 <>
+                  <DocLinks cv={job.cv_pdf_path} cover={job.cover_pdf_path} />
                   <TailorButton jobId={job.id} />
                   <Button
                     variant="secondary"

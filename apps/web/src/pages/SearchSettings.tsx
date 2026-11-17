@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Save } from "lucide-react";
+import { ChevronDown, Save } from "lucide-react";
 import { APIFY_LINKEDIN_RECOMMENDED, AppSettingsSchema, type AppSettings } from "@jc/core/browser";
 import { LabeledSwitch } from "@/components/app/Toggles";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PageHeader } from "@/components/PageHeader";
 import { SettingsNav } from "@/components/SettingsNav";
 import { SectionCard as Section } from "@/components/SectionCard";
@@ -11,7 +12,6 @@ import { getSettings, saveSettings, type SettingsBundle } from "@/lib/ops";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
-import { Notice } from "@/components/app/Notice";
 import { TextField, TextAreaField } from "@/components/app/Field";
 
 type Weights = SettingsBundle["weights"];
@@ -28,11 +28,18 @@ const csv = (s: string) =>
 const num = (s: string, fallback: number) =>
   Number.isFinite(Number(s)) && s.trim() !== "" ? Number(s) : fallback;
 
+const WEIGHT_LABEL = {
+  technical: "Skills",
+  experience: "Experience",
+  behavioral: "Soft skills",
+  career: "Career fit",
+} as const;
+
 const APIFY_SITES = [
   ["naukri", "Naukri"],
   ["indeed", "Indeed"],
   ["wellfound", "Wellfound"],
-  ["linkedin", "LinkedIn backup (runs only while the free LinkedIn connector is blocked)"],
+  ["linkedin", "LinkedIn backup · only used when LinkedIn blocks us"],
 ] as const;
 
 export function SearchSettings() {
@@ -41,7 +48,6 @@ export function SearchSettings() {
   const [s, setS] = useState<AppSettings | null>(null);
   const [w, setW] = useState<Weights | null>(null);
   const [inputs, setInputs] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (q.data) {
@@ -73,6 +79,7 @@ export function SearchSettings() {
   }, [inputs]);
 
   const m = useMutation({
+    meta: { errorTitle: "Couldn't save settings", success: "Settings saved" },
     mutationFn: async () => {
       const next = structuredClone(s!);
       for (const [k] of APIFY_SITES) next.sources.apify[k].input = JSON.parse(inputs[k] || "{}");
@@ -80,8 +87,6 @@ export function SearchSettings() {
       await saveSettings(q.data!.userId, parsed, w!);
     },
     onSuccess: () => {
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2500);
       qc.invalidateQueries({ queryKey: ["settings"] });
     },
   });
@@ -115,15 +120,10 @@ export function SearchSettings() {
     <>
       <PageHeader
         title="Settings"
-        description="What to search for, where, and how jobs are filtered and scored."
+        description="What to look for and how matches are picked."
         sticky
         actions={
           <>
-            {saved && (
-              <span role="status" className="text-sm text-success">
-                Saved
-              </span>
-            )}
             <Button
               type="submit"
               form="search-settings-form"
@@ -146,11 +146,12 @@ export function SearchSettings() {
         }}
       >
         <Section
-          title="Search"
-          description="Every enabled source runs these queries. LinkedIn uses the first 4 for Chennai only."
+          title="What you're looking for"
+          description="We search every site for these job titles, in these places."
         >
           <TextAreaField
-            label="Queries (one per line)"
+            label="Job titles"
+            description="One per line."
             rows={4}
             value={s.queries.join("\n")}
             onValueChange={(v) =>
@@ -160,7 +161,8 @@ export function SearchSettings() {
             }
           />
           <TextAreaField
-            label="Search locations (one per line; add “(remote)” for remote searches)"
+            label="Places"
+            description="One per line. Add “(remote)” for remote jobs."
             rows={2}
             value={s.searchLocations
               .map((l) => `${l.location}${l.remote ? " (remote)" : ""}`)
@@ -176,7 +178,7 @@ export function SearchSettings() {
           />
           <TextField
             type="number"
-            label="Max job age (days)"
+            label="Ignore jobs older than (days)"
             min={1}
             value={String(s.maxJobAgeDays)}
             onValueChange={(v) =>
@@ -189,10 +191,11 @@ export function SearchSettings() {
 
         <Section
           title="Filters"
-          description="Applied before any AI scoring. Filtered jobs stay visible in Inbox → Filtered out with the rule that caught them."
+          description="Jobs that don't pass go to Inbox → Filtered out, with the reason."
         >
           <TextField
-            label="Title must include one of (comma-separated)"
+            label="Only titles with"
+            description="Comma-separated, e.g. analyst"
             value={s.titleRequired.join(", ")}
             onValueChange={(v) =>
               set((d) => {
@@ -201,7 +204,8 @@ export function SearchSettings() {
             }
           />
           <TextField
-            label="Exclude titles containing (comma-separated)"
+            label="Skip titles with"
+            description="Comma-separated, e.g. senior, lead, sales"
             value={s.titleExclude.join(", ")}
             onValueChange={(v) =>
               set((d) => {
@@ -210,7 +214,8 @@ export function SearchSettings() {
             }
           />
           <TextField
-            label="Allowed locations (comma-separated)"
+            label="Only these locations"
+            description="Comma-separated"
             value={s.locations.join(", ")}
             onValueChange={(v) =>
               set((d) => {
@@ -221,7 +226,7 @@ export function SearchSettings() {
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               type="number"
-              label="Max years of experience required"
+              label="Skip jobs asking for more than (years)"
               min={0}
               value={String(s.maxYearsRequired)}
               onValueChange={(v) =>
@@ -232,7 +237,8 @@ export function SearchSettings() {
             />
             <TextField
               type="number"
-              label="Minimum score shown in Inbox"
+              label="Hide matches scoring below"
+              description="0–100"
               min={0}
               max={100}
               value={String(s.minScoreInInbox)}
@@ -244,7 +250,8 @@ export function SearchSettings() {
             />
           </div>
           <TextAreaField
-            label="Company blocklist (one per line: Name = alias, alias)"
+            label="Companies to skip"
+            description="One per line. Other names go after “=”, e.g. Tata Consultancy Services = TCS"
             placeholder={"Tata Consultancy Services = TCS\nInfosys"}
             rows={3}
             value={s.companyBlocklist
@@ -260,18 +267,21 @@ export function SearchSettings() {
             }
           />
           <TextField
-            label="Your skills (comma-separated; jobs mentioning fewer than the minimum share are filtered)"
+            label="Your skills"
             value={s.skills.join(", ")}
             onValueChange={(v) =>
               set((d) => {
                 d.skills = csv(v);
               })
             }
-            description={`Minimum overlap ${Math.round(s.minKeywordOverlap * 100)}% · leave empty to skip this filter`}
+            description={`Comma-separated. Jobs mentioning under ${Math.round(s.minKeywordOverlap * 100)}% of these are skipped. Leave empty to turn off.`}
           />
         </Section>
 
-        <Section title="Sources">
+        <Section
+          title="Where to look"
+          description="Free sources. Paid job boards are under Advanced."
+        >
           <div className="grid gap-3 sm:grid-cols-2">
             <LabeledSwitch
               checked={s.sources.watchlist.enabled}
@@ -281,7 +291,7 @@ export function SearchSettings() {
                 })
               }
             >
-              Company career pages (every 30 min)
+              Company career pages · checked every 30 min
             </LabeledSwitch>
             <LabeledSwitch
               checked={s.sources.linkedin.enabled}
@@ -291,7 +301,7 @@ export function SearchSettings() {
                 })
               }
             >
-              LinkedIn (≤ {s.sources.linkedin.maxRunsPerDay} runs/day)
+              LinkedIn
             </LabeledSwitch>
             <LabeledSwitch
               checked={s.sources.adzuna.enabled}
@@ -311,128 +321,22 @@ export function SearchSettings() {
                 })
               }
             >
-              freehire
+              Freehire
             </LabeledSwitch>
           </div>
         </Section>
 
         <Section
-          title="Apify (Naukri, Indeed, Wellfound, LinkedIn backup)"
-          description="Paid from Apify's free $5/month credit. A run is skipped whenever it could push this month's spend over the cap. If an actor's output stops validating, the Sources page flags it: swap the actor ID here."
-        >
-          <TextField
-            type="number"
-            label="Monthly budget cap (USD)"
-            step="0.1"
-            min={0}
-            max={5}
-            value={String(s.sources.apify.monthlyBudgetUsd)}
-            onValueChange={(v) =>
-              set((d) => {
-                d.sources.apify.monthlyBudgetUsd = Math.min(5, num(v, 4.5));
-              })
-            }
-          />
-          {APIFY_SITES.map(([k, label]) => {
-            const c = s.sources.apify[k];
-            return (
-              <div key={k} className="flex flex-col gap-3 rounded-lg border border-border p-4">
-                <LabeledSwitch
-                  checked={c.enabled}
-                  onCheckedChange={(v) =>
-                    set((d) => {
-                      d.sources.apify[k].enabled = v;
-                    })
-                  }
-                >
-                  {label}
-                </LabeledSwitch>
-                {k === "linkedin" && c.actorId !== APIFY_LINKEDIN_RECOMMENDED.actorId && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="self-start"
-                    onClick={() => {
-                      set((d) => {
-                        Object.assign(d.sources.apify.linkedin, APIFY_LINKEDIN_RECOMMENDED);
-                      });
-                      setInputs((x) => ({
-                        ...x,
-                        linkedin: JSON.stringify(APIFY_LINKEDIN_RECOMMENDED.input, null, 2),
-                      }));
-                    }}
-                  >
-                    Use recommended actor ({APIFY_LINKEDIN_RECOMMENDED.actorId})
-                  </Button>
-                )}
-                <TextField
-                  label="Actor ID"
-                  placeholder="username/actor-name"
-                  value={c.actorId}
-                  onValueChange={(v) =>
-                    set((d) => {
-                      d.sources.apify[k].actorId = v.trim();
-                    })
-                  }
-                />
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <TextField
-                    type="number"
-                    label="Max items / run"
-                    value={String(c.maxItems)}
-                    onValueChange={(v) =>
-                      set((d) => {
-                        d.sources.apify[k].maxItems = num(v, 25);
-                      })
-                    }
-                  />
-                  <TextField
-                    type="number"
-                    step="0.01"
-                    label="USD per 1,000 items"
-                    value={String(c.pricePer1000)}
-                    onValueChange={(v) =>
-                      set((d) => {
-                        d.sources.apify[k].pricePer1000 = num(v, 1);
-                      })
-                    }
-                  />
-                  <TextField
-                    type="number"
-                    step="0.001"
-                    label="USD start fee"
-                    value={String(c.startFeeUsd)}
-                    onValueChange={(v) =>
-                      set((d) => {
-                        d.sources.apify[k].startFeeUsd = num(v, 0.005);
-                      })
-                    }
-                  />
-                </div>
-                <TextAreaField
-                  label="Actor input (JSON; placeholders {{query}}, {{location}}, {{maxItems}}, {{days}})"
-                  rows={3}
-                  value={inputs[k] ?? "{}"}
-                  onValueChange={(v) => setInputs((x) => ({ ...x, [k]: v }))}
-                  error={inputErrors[k]}
-                  textareaClassName="font-mono text-xs"
-                />
-              </div>
-            );
-          })}
-        </Section>
-
-        <Section
           id="plan"
-          title="30-day plan"
-          description="Weekly targets the Tracker funnel compares against (applications → screens → interviews)."
+          title="Weekly goals"
+          description="Your Tracker compares each week against these."
         >
           <div className="grid gap-4 sm:grid-cols-3">
             {(
               [
-                ["weeklyApplications", "Applications / week"],
-                ["weeklyScreens", "Screens / week"],
-                ["weeklyInterviews", "Interviews / week"],
+                ["weeklyApplications", "Applications"],
+                ["weeklyScreens", "Screening calls"],
+                ["weeklyInterviews", "Interviews"],
               ] as const
             ).map(([k, label]) => (
               <TextField
@@ -451,15 +355,14 @@ export function SearchSettings() {
             ))}
           </div>
         </Section>
-
         <Section
-          title="Scoring"
-          description="Weights must add up to 100. Free models have daily limits, so scoring is batched and budgeted."
+          title="How matches are scored"
+          description="How much each part counts toward the match score. Must add up to 100%."
         >
           {(["technical", "experience", "behavioral", "career"] as const).map((k) => (
             <div key={k} className="grid gap-2">
               <div className="flex items-center justify-between text-sm">
-                <Label id={`w-${k}`}>{k[0]!.toUpperCase() + k.slice(1)}</Label>
+                <Label id={`w-${k}`}>{WEIGHT_LABEL[k]}</Label>
                 <span className="text-muted-foreground tabular-nums">{w[k]}%</span>
               </div>
               <Slider
@@ -473,38 +376,156 @@ export function SearchSettings() {
             </div>
           ))}
           <p className={`text-sm ${weightSum === 100 ? "text-success" : "text-destructive"}`}>
-            Total: {weightSum}%{weightSum !== 100 && " — must be 100"}
+            Total {weightSum}%{weightSum !== 100 && " · must be 100%"}
           </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField
-              type="number"
-              label="Daily AI request budget"
-              min={1}
-              value={String(s.dailyLlmRequests)}
-              onValueChange={(v) =>
-                set((d) => {
-                  d.dailyLlmRequests = num(v, 45);
-                })
-              }
-            />
-            <TextField
-              type="number"
-              label="Jobs per AI request"
-              min={1}
-              max={10}
-              value={String(s.llmBatchSize)}
-              onValueChange={(v) =>
-                set((d) => {
-                  d.llmBatchSize = num(v, 5);
-                })
-              }
-            />
-          </div>
         </Section>
-
-        {m.error && (
-          <Notice tone="danger" title="Couldn't save" description={(m.error as Error).message} />
-        )}
+        <Collapsible className="rounded-xl border bg-card shadow-sm">
+          <CollapsibleTrigger className="group flex w-full items-center justify-between p-6 text-left">
+            <span>
+              <span className="block font-semibold">Advanced</span>
+              <span className="text-sm text-muted-foreground">Paid job boards and AI limits</span>
+            </span>
+            <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex flex-col gap-6 px-6 pb-6">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                type="number"
+                label="AI scoring requests per day"
+                description="Free AI models have daily limits. Extra jobs wait until tomorrow."
+                min={1}
+                value={String(s.dailyLlmRequests)}
+                onValueChange={(v) =>
+                  set((d) => {
+                    d.dailyLlmRequests = num(v, 45);
+                  })
+                }
+              />
+              <TextField
+                type="number"
+                label="Jobs scored per request"
+                min={1}
+                max={10}
+                value={String(s.llmBatchSize)}
+                onValueChange={(v) =>
+                  set((d) => {
+                    d.llmBatchSize = num(v, 5);
+                  })
+                }
+              />
+            </div>
+            <div className="flex flex-col gap-4 rounded-lg border p-4">
+              <div>
+                <h3 className="font-medium">Paid job boards</h3>
+                <p className="text-sm text-muted-foreground">
+                  Naukri, Indeed, Wellfound and a LinkedIn backup, through Apify's free $5 monthly
+                  credit. They pause automatically before the limit.
+                </p>
+              </div>
+              <TextField
+                type="number"
+                label="Monthly limit (USD)"
+                step="0.1"
+                min={0}
+                max={5}
+                value={String(s.sources.apify.monthlyBudgetUsd)}
+                onValueChange={(v) =>
+                  set((d) => {
+                    d.sources.apify.monthlyBudgetUsd = Math.min(5, num(v, 4.5));
+                  })
+                }
+              />
+              {APIFY_SITES.map(([k, label]) => {
+                const c = s.sources.apify[k];
+                return (
+                  <div key={k} className="flex flex-col gap-3 rounded-lg border border-border p-4">
+                    <LabeledSwitch
+                      checked={c.enabled}
+                      onCheckedChange={(v) =>
+                        set((d) => {
+                          d.sources.apify[k].enabled = v;
+                        })
+                      }
+                    >
+                      {label}
+                    </LabeledSwitch>
+                    {k === "linkedin" && c.actorId !== APIFY_LINKEDIN_RECOMMENDED.actorId && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="self-start"
+                        onClick={() => {
+                          set((d) => {
+                            Object.assign(d.sources.apify.linkedin, APIFY_LINKEDIN_RECOMMENDED);
+                          });
+                          setInputs((x) => ({
+                            ...x,
+                            linkedin: JSON.stringify(APIFY_LINKEDIN_RECOMMENDED.input, null, 2),
+                          }));
+                        }}
+                      >
+                        Use the recommended actor
+                      </Button>
+                    )}
+                    <TextField
+                      label="Apify actor"
+                      placeholder="username/actor-name"
+                      value={c.actorId}
+                      onValueChange={(v) =>
+                        set((d) => {
+                          d.sources.apify[k].actorId = v.trim();
+                        })
+                      }
+                    />
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <TextField
+                        type="number"
+                        label="Jobs per search"
+                        value={String(c.maxItems)}
+                        onValueChange={(v) =>
+                          set((d) => {
+                            d.sources.apify[k].maxItems = num(v, 25);
+                          })
+                        }
+                      />
+                      <TextField
+                        type="number"
+                        step="0.01"
+                        label="Price per 1,000 jobs (USD)"
+                        value={String(c.pricePer1000)}
+                        onValueChange={(v) =>
+                          set((d) => {
+                            d.sources.apify[k].pricePer1000 = num(v, 1);
+                          })
+                        }
+                      />
+                      <TextField
+                        type="number"
+                        step="0.001"
+                        label="Fee per run (USD)"
+                        value={String(c.startFeeUsd)}
+                        onValueChange={(v) =>
+                          set((d) => {
+                            d.sources.apify[k].startFeeUsd = num(v, 0.005);
+                          })
+                        }
+                      />
+                    </div>
+                    <TextAreaField
+                      label="Actor settings (JSON)"
+                      description="Placeholders: {{query}}, {{location}}, {{maxItems}}, {{days}}"
+                      rows={3}
+                      value={inputs[k] ?? "{}"}
+                      onValueChange={(v) => setInputs((x) => ({ ...x, [k]: v }))}
+                      error={inputErrors[k]}
+                      textareaClassName="font-mono text-xs"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
       </form>
     </>
   );

@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { CalendarCheck, CircleAlert, CircleCheck, Eye, Tag } from "lucide-react";
+import { CalendarCheck } from "lucide-react";
 import { isLocked } from "@jc/core/browser";
 import type { JobDetail } from "@/lib/api";
 import { ago, sourceLabel } from "@/lib/format";
 import { JobActionBar, type JobActions } from "./JobActionBar";
 import { PageTabs } from "./app/PageTabs";
+import { JobSteps } from "./JobSteps";
 import { Meter } from "./app/Meter";
 import { scoreTone } from "./Score";
 import { SectionCard } from "./SectionCard";
@@ -15,10 +16,10 @@ import { Separator } from "@/components/ui/separator";
 import { badgeVariant } from "@/components/app/tone";
 
 const DIMENSIONS = [
-  ["technical", "Technical skills", 30],
+  ["technical", "Skills", 30],
   ["experience", "Experience", 25],
-  ["behavioral", "Behavioral fit", 15],
-  ["career", "Career alignment", 30],
+  ["behavioral", "Soft skills", 15],
+  ["career", "Career fit", 30],
 ] as const;
 
 export const JOB_TABS = ["overview", "tailored", "description", "activity"] as const;
@@ -52,7 +53,7 @@ function Overview({ data }: { data: JobDetail }) {
     );
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <SectionCard title="Score breakdown">
+      <SectionCard title="Why it matches">
         <div className="flex flex-col gap-4">
           {DIMENSIONS.map(([k, label, w]) => (
             <Meter
@@ -80,7 +81,7 @@ function Overview({ data }: { data: JobDetail }) {
         </div>
         <Separator />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-sm text-muted-foreground">Gates</span>
+          <span className="mr-1 text-sm text-muted-foreground">Checks</span>
           {(
             [
               ["Eligibility", score.eligibility_gate],
@@ -89,21 +90,21 @@ function Overview({ data }: { data: JobDetail }) {
             ] as const
           ).map(([name, v]) => (
             <Badge variant={badgeVariant(gateColor(v))} key={name}>
-              {name} {v}
+              {name} {v === "PASS" ? "OK" : v === "FAIL" ? "no" : "check"}
             </Badge>
           ))}
         </div>
         {score.reasons && <p className="text-sm leading-6 text-foreground/85">{score.reasons}</p>}
       </SectionCard>
       <div className="flex min-w-0 flex-col gap-4">
-        <SectionCard title="Gaps" icon={<CircleAlert size={18} className="text-destructive" />}>
+        <SectionCard title="Gaps">
           <Bullets items={score.gaps} dot="bg-destructive" />
         </SectionCard>
-        <SectionCard title="Strengths" icon={<CircleCheck size={18} className="text-success" />}>
+        <SectionCard title="Strengths">
           <Bullets items={score.strengths} dot="bg-success" />
         </SectionCard>
         {score.keywords && score.keywords.length > 0 && (
-          <SectionCard title="Keywords" icon={<Tag size={18} />}>
+          <SectionCard title="Keywords in the job">
             <div className="flex flex-wrap gap-1.5">
               {score.keywords.map((k) => (
                 <Badge variant="secondary" key={k}>
@@ -120,7 +121,7 @@ function Overview({ data }: { data: JobDetail }) {
 
 function Description({ data }: { data: JobDetail }) {
   return (
-    <SectionCard title="Job description" description="Cleaned text used for scoring">
+    <SectionCard title="Job description">
       <div className="max-w-[75ch] text-sm leading-6 break-words whitespace-pre-wrap text-foreground/85">
         {data.job.description ?? "—"}
       </div>
@@ -156,7 +157,7 @@ function Activity({ data }: { data: JobDetail }) {
           )}
         </SectionCard>
       )}
-      <SectionCard title="Seen on" icon={<Eye size={18} />}>
+      <SectionCard title="Found on">
         {sightings.length === 0 ? (
           <p className="text-sm text-muted-foreground">No sightings recorded.</p>
         ) : (
@@ -237,6 +238,7 @@ export function JobDetailView({
   return (
     <>
       <JobActionBar data={data} a={{ ...actions, locked }} />
+      <JobSteps job={job} />
       {notices && <div className="mb-4 flex flex-col gap-3">{notices}</div>}
       <PageTabs
         label="Job sections"

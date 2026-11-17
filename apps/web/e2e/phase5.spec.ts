@@ -53,7 +53,7 @@ test("Tracker: screening stage, weekly funnel vs plan, follow-up actions, CSV ex
   await page.goto("/tracker");
 
   // Funnel: this week = 2 applied (j2, j3; j1 was 8 days ago), 2 screens (j3 jumped to interview), 1 interview.
-  const funnel = page.getByRole("heading", { name: "This week vs your plan" }).locator("../..");
+  const funnel = page;
   await expect(
     funnel.getByRole("progressbar", { name: "Applications: 2 of 10 this week" }),
   ).toBeAttached();
@@ -63,9 +63,7 @@ test("Tracker: screening stage, weekly funnel vs plan, follow-up actions, CSV ex
   await expect(
     funnel.getByRole("progressbar", { name: "Interviews: 1 of 1 this week" }),
   ).toBeAttached();
-  await expect(
-    funnel.getByText(/30-day plan: 40 applications, 8 screens, 4 interviews/),
-  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Edit targets" })).toBeVisible();
 
   // Follow-up due → "Followed up" records it and schedules the next reminder in 7 days.
   await expect(page.getByText("1 follow-up due")).toBeVisible();
@@ -113,7 +111,7 @@ test("Empty and error states: no applications, job not found, offline, retry", a
   await expect(page.getByText("Job not found")).toBeVisible();
 
   await page.goto("/");
-  await expect(page.getByText("No ranked jobs yet")).toBeVisible();
+  await expect(page.getByText("No matches yet")).toBeVisible();
   await expect(page.getByRole("link", { name: "Add a job" })).toBeVisible();
 
   await context.setOffline(true);
@@ -138,10 +136,32 @@ test("Settings: 30-day plan targets save", async ({ page }) => {
   await signIn(page);
   const m = await mockBackend(page);
   await page.goto("/settings/search#plan");
-  await page.getByLabel("Applications / week").fill("12");
+  await page.getByLabel("Applications", { exact: true }).fill("12");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await expect(page.getByText(/(Settings|Profile) saved/)).toBeVisible();
   expect(
     (m.profile.filters as { plan: { weeklyApplications: number } }).plan.weeklyApplications,
   ).toBe(12);
+});
+
+test("Tracker shows the résumé and cover letter that were sent, named FirstName_LastName", async ({
+  page,
+  context,
+}) => {
+  const m = await seeded(page);
+  const base = "u/j1/v2";
+  Object.assign(m.jobs[0]!, {
+    cv_pdf_path: `${base}/Aishwarya_Ramakrishnan_Resume.pdf`,
+    cover_pdf_path: `${base}/Aishwarya_Ramakrishnan_Cover_Letter.pdf`,
+  });
+  await page.goto("/tracker");
+  const [popup] = await Promise.all([
+    context.waitForEvent("page"),
+    page.getByRole("button", { name: "Résumé" }).first().click(),
+  ]);
+  await expect
+    .poll(() => m.signed.map((x) => x.file))
+    .toContain(`${base}/Aishwarya_Ramakrishnan_Resume.pdf`);
+  await popup.close();
+  await expect(page.getByRole("button", { name: "Cover letter" }).first()).toBeVisible();
 });

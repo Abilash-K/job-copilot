@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link as RouterLink } from "react-router-dom";
 import { LinkButton } from "@/components/LinkButton";
 import {
   ExternalLink,
@@ -12,6 +11,7 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { GettingStarted } from "@/components/GettingStarted";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { JobList, JobRow } from "@/components/JobRow";
@@ -23,13 +23,13 @@ import { todayIso } from "@/lib/format";
 import { useCards, useSetStatus } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Notice } from "@/components/app/Notice";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 type TabKey = "ranked" | "waiting" | "out";
 
 const EMPTY = {
-  ranked: { icon: InboxIcon, title: "No ranked jobs yet" },
-  waiting: { icon: Hourglass, title: "Nothing waiting" },
+  ranked: { icon: InboxIcon, title: "No matches yet" },
+  waiting: { icon: Hourglass, title: "Nothing being scored" },
   out: { icon: Filter, title: "Nothing filtered out" },
 };
 
@@ -48,10 +48,14 @@ export function Inbox() {
       (r) => r.status === "applied" && r.follow_up_on && r.follow_up_on <= todayIso(),
     ).length ?? 0;
 
-  const tabTitle = (key: TabKey, label: string, count?: number) => (
+  const tabTitle = (_key: TabKey, label: string, count?: number) => (
     <div className="flex items-center gap-2">
       <span>{label}</span>
-      {count !== undefined && <Badge variant={tab === key ? "info" : "secondary"}>{count}</Badge>}
+      {count !== undefined && (
+        <Badge variant="secondary" className="h-5 min-w-5 rounded-full px-1.5 tabular-nums">
+          {count}
+        </Badge>
+      )}
     </div>
   );
 
@@ -60,7 +64,7 @@ export function Inbox() {
       <Button
         variant="secondary"
         size="sm"
-        onClick={() => set.mutate({ id: job.id, status: "shortlisted" })}
+        onClick={() => set.mutate({ id: job.id, status: "shortlisted", undoTo: job.status })}
       >
         <Star size={14} />
         Shortlist
@@ -68,7 +72,7 @@ export function Inbox() {
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => set.mutate({ id: job.id, status: "dismissed" })}
+        onClick={() => set.mutate({ id: job.id, status: "dismissed", undoTo: job.status })}
       >
         <X size={14} />
         Dismiss
@@ -81,19 +85,21 @@ export function Inbox() {
 
   return (
     <>
-      <PageHeader title="Inbox" description="New roles, ranked by fit against your resume." />
+      <PageHeader title="Inbox" description="New jobs, best matches first." />
+      <GettingStarted />
       {dueFollowUps > 0 && (
-        <Notice
-          className="mb-4"
-          tone="warning"
-          icon={<BellRing size={20} />}
-          title={`${dueFollowUps} application${dueFollowUps > 1 ? "s" : ""} due a follow-up`}
-          action={
-            <RouterLink to="/tracker" className="shrink-0 text-sm font-medium text-warning">
+        <Alert className="mb-4">
+          <BellRing />
+          <AlertTitle>
+            {dueFollowUps} application{dueFollowUps > 1 ? "s" : ""} due a follow-up
+          </AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            A short check-in a week after applying keeps you on the recruiter's radar.
+            <LinkButton variant="outline" size="sm" href="/tracker">
               Open Tracker
-            </RouterLink>
-          }
-        />
+            </LinkButton>
+          </AlertDescription>
+        </Alert>
       )}
       <PageTabs
         label="Inbox view"
@@ -101,8 +107,8 @@ export function Inbox() {
         value={tab}
         onValueChange={(k) => setTab(k as TabKey)}
         items={[
-          { value: "ranked", title: tabTitle("ranked", "Ranked", ranked.data?.length) },
-          { value: "waiting", title: tabTitle("waiting", "Waiting", waiting.data?.length) },
+          { value: "ranked", title: tabTitle("ranked", "Matches", ranked.data?.length) },
+          { value: "waiting", title: tabTitle("waiting", "Being scored", waiting.data?.length) },
           { value: "out", title: tabTitle("out", "Filtered out", out.data?.length) },
         ]}
       />

@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, Mail } from "lucide-react";
+import { ArrowLeft, CircleCheck, Mail } from "lucide-react";
 import { AuthLayout, PasswordInput } from "@/components/AuthLayout";
 import { authErrorMessage } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Notice } from "@/components/app/Notice";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { FieldGroup, FieldSeparator } from "@/components/ui/field";
+import { toast } from "sonner";
 import { TextField } from "@/components/app/Field";
 
 type Mode = "signin" | "signup" | "forgot";
@@ -42,13 +43,11 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [submitted, setSubmitted] = useState(false);
 
   const switchMode = (m: Mode) => {
     setMode(m);
-    setError(undefined);
     setNotice(undefined);
     setSubmitted(false);
   };
@@ -56,25 +55,27 @@ export function Login() {
   const tooShort = mode === "signup" && password.length < MIN_PASSWORD;
   const mismatch = mode === "signup" && confirm !== password;
 
+  const fail = (title: string, message: string) =>
+    toast.error(title, { description: authErrorMessage(message) });
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
     setSubmitted(true);
-    setError(undefined);
     setNotice(undefined);
     if (mode === "signup" && (tooShort || mismatch)) return;
     setBusy(true);
     try {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) setError(authErrorMessage(error.message));
+        if (error) fail("Couldn't sign in", error.message);
       } else if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: { emailRedirectTo: window.location.origin },
         });
-        if (error) setError(authErrorMessage(error.message));
+        if (error) fail("Couldn't create your account", error.message);
         else if (!data.session) {
           setNotice("Check your email to confirm, then sign in.");
           setPassword("");
@@ -85,9 +86,11 @@ export function Login() {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/reset-password`,
         });
-        if (error) setError(authErrorMessage(error.message));
+        if (error) fail("Couldn't send the reset link", error.message);
         else setNotice(`If an account exists for ${email}, a password reset link is on its way.`);
       }
+    } catch (err) {
+      fail("Couldn't reach the server", (err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -95,12 +98,11 @@ export function Login() {
 
   async function google() {
     if (!supabase) return;
-    setError(undefined);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: window.location.origin },
     });
-    if (error) setError(authErrorMessage(error.message));
+    if (error) fail("Couldn't continue with Google", error.message);
   }
 
   const emailField = (
@@ -113,24 +115,30 @@ export function Login() {
       required
       value={email}
       onValueChange={setEmail}
-      startIcon={<Mail size={16} className="text-muted-foreground" />}
+      startIcon={<Mail />}
     />
   );
 
   if (mode === "forgot")
     return (
       <AuthLayout title="Reset password" subtitle="We'll email you a link to set a new password.">
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          {emailField}
-          {notice && <Notice role="status" tone="success" description={notice} />}
-          {error && <Notice tone="danger" description={error} />}
-          <Button type="submit" className="font-medium w-full" loading={busy}>
-            Send reset link
-          </Button>
-          <Button variant="ghost" onClick={() => switchMode("signin")} className="w-full">
-            <ArrowLeft size={16} />
-            Back to sign in
-          </Button>
+        <form onSubmit={submit}>
+          <FieldGroup>
+            {emailField}
+            {notice && (
+              <Alert role="status">
+                <CircleCheck />
+                <AlertDescription>{notice}</AlertDescription>
+              </Alert>
+            )}
+            <Button type="submit" className="w-full" loading={busy}>
+              Send reset link
+            </Button>
+            <Button variant="ghost" onClick={() => switchMode("signin")} className="w-full">
+              <ArrowLeft />
+              Back to sign in
+            </Button>
+          </FieldGroup>
         </form>
       </AuthLayout>
     );
@@ -140,62 +148,64 @@ export function Login() {
       title="Job Hunt Copilot"
       subtitle={mode === "signin" ? "Welcome back. Sign in to continue." : "Create your account."}
     >
-      <Tabs value={mode} onValueChange={(k) => switchMode(k as Mode)} className="mb-5">
+      <Tabs value={mode} onValueChange={(k) => switchMode(k as Mode)} className="mb-6">
         <TabsList aria-label="Sign in or create account" className="w-full">
           <TabsTrigger value="signin">Sign in</TabsTrigger>
           <TabsTrigger value="signup">Create account</TabsTrigger>
         </TabsList>
       </Tabs>
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        {emailField}
-        <div className="relative">
-          <PasswordInput
-            label="Password"
-            required
-            autoComplete={mode === "signin" ? "current-password" : "new-password"}
-            value={password}
-            onValueChange={setPassword}
-            description={mode === "signup" ? `At least ${MIN_PASSWORD} characters` : undefined}
-            error={submitted && tooShort ? `Use at least ${MIN_PASSWORD} characters` : undefined}
-          />
-          {mode === "signin" && (
-            <button
-              type="button"
-              onClick={() => switchMode("forgot")}
-              className="absolute top-0 right-0 text-sm text-primary hover:underline"
-            >
-              Forgot password?
-            </button>
+      <form onSubmit={submit}>
+        <FieldGroup>
+          {emailField}
+          <div className="relative">
+            <PasswordInput
+              label="Password"
+              required
+              autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              value={password}
+              onValueChange={setPassword}
+              description={mode === "signup" ? `At least ${MIN_PASSWORD} characters` : undefined}
+              error={submitted && tooShort ? `Use at least ${MIN_PASSWORD} characters` : undefined}
+            />
+            {mode === "signin" && (
+              <button
+                type="button"
+                onClick={() => switchMode("forgot")}
+                className="absolute top-0 right-0 text-sm underline-offset-4 hover:underline"
+              >
+                Forgot password?
+              </button>
+            )}
+          </div>
+          {mode === "signup" && (
+            <PasswordInput
+              label="Confirm password"
+              required
+              autoComplete="new-password"
+              value={confirm}
+              onValueChange={setConfirm}
+              error={submitted && mismatch ? "Passwords don't match" : undefined}
+            />
           )}
-        </div>
-        {mode === "signup" && (
-          <PasswordInput
-            label="Confirm password"
-            required
-            autoComplete="new-password"
-            value={confirm}
-            onValueChange={setConfirm}
-            error={submitted && mismatch ? "Passwords don't match" : undefined}
-          />
-        )}
-        {notice && <Notice role="status" tone="success" description={notice} />}
-        {error && <Notice tone="danger" description={error} />}
-        <Button type="submit" className="font-medium w-full" loading={busy}>
-          {mode === "signin" ? "Sign in" : "Create account"}
-        </Button>
-        {GOOGLE && (
-          <>
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <Separator className="flex-1" />
-              or
-              <Separator className="flex-1" />
-            </div>
-            <Button variant="outline" onClick={google} className="w-full">
-              <GoogleIcon />
-              Continue with Google
-            </Button>
-          </>
-        )}
+          {notice && (
+            <Alert role="status">
+              <CircleCheck />
+              <AlertDescription>{notice}</AlertDescription>
+            </Alert>
+          )}
+          <Button type="submit" className="w-full" loading={busy}>
+            {mode === "signin" ? "Sign in" : "Create account"}
+          </Button>
+          {GOOGLE && (
+            <>
+              <FieldSeparator>Or</FieldSeparator>
+              <Button variant="outline" onClick={google} className="w-full">
+                <GoogleIcon />
+                Continue with Google
+              </Button>
+            </>
+          )}
+        </FieldGroup>
       </form>
     </AuthLayout>
   );

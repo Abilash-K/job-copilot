@@ -1,27 +1,40 @@
-import type { ReactNode } from "react";
+import { Children, Fragment, type ReactNode } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { CircleAlert, CircleCheck, Flame, ShieldAlert } from "lucide-react";
 import type { JobCardRow } from "@/lib/api";
 import { ago, daysUntil } from "@/lib/format";
 import { ScoreCircle } from "./Score";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemSeparator,
+  ItemTitle,
+} from "@/components/ui/item";
 import { Tip } from "@/components/app/Tip";
 
-/** A dense list container for JobRow items (one card, rows divided). */
+/** A bordered shadcn ItemGroup of JobRows, separated. */
 export function JobList({ label, children }: { label: string; children: ReactNode }) {
+  const rows = Children.toArray(children);
   return (
-    <Card className="gap-0 py-0">
-      <ul aria-label={label} className="divide-y divide-divider">
-        {children}
-      </ul>
-    </Card>
+    <ItemGroup aria-label={label} className="rounded-xl border bg-card shadow-sm">
+      {rows.map((row, i) => (
+        <Fragment key={i}>
+          {i > 0 && <ItemSeparator className="my-0" />}
+          {row}
+        </Fragment>
+      ))}
+    </ItemGroup>
   );
 }
 
 /**
- * One ranked job: score, title, company · place · age, flags, and the top strength + top gap
- * inline. Sources live on Job detail. `from` is the list route, so detail can return to it.
+ * One ranked job (shadcn Item): score, title, company · place · age, flags, and the top strength +
+ * top gap. Sources live on Job detail. `from` is the list route, so detail can return to it.
  */
 export function JobRow({
   job,
@@ -41,58 +54,60 @@ export function JobRow({
   const where = job.location ?? job.work_mode;
   const age = ago(job.posted_at ?? job.first_seen);
   return (
-    <li className="flex flex-col gap-3 px-4 py-3 transition-colors hover:bg-muted/50 md:flex-row md:items-center md:gap-4 md:px-5 dark:hover:bg-muted/40">
-      <div className="flex min-w-0 flex-1 gap-3 md:gap-4">
+    <Item role="listitem" className="items-start md:items-center">
+      <ItemMedia>
         <ScoreCircle score={job.overall} size="sm" />
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <RouterLink
-              to={`/jobs/${job.id}`}
-              state={{ from }}
-              className="truncate text-base leading-snug font-semibold text-foreground hover:text-primary"
-            >
-              {job.title}
-            </RouterLink>
-            {hot && (
-              <Badge variant="danger" className="shrink-0">
-                <Flame size={12} className="ml-1" />
-                {due === 0 ? "Closes today" : `${due}d left`}
+      </ItemMedia>
+      <ItemContent className="min-w-0">
+        <ItemTitle className="w-full min-w-0 text-base">
+          <RouterLink
+            to={`/jobs/${job.id}`}
+            state={{ from }}
+            className="truncate underline-offset-4 hover:underline"
+          >
+            {job.title}
+          </RouterLink>
+          {hot && (
+            <Badge variant="danger" className="shrink-0">
+              <Flame />
+              {due === 0 ? "Closes today" : `${due}d left`}
+            </Badge>
+          )}
+          {job.guard_flag && (
+            <Tip content={job.guard_flag} className="max-w-xs">
+              <Badge variant="warning" className="shrink-0">
+                <ShieldAlert />
+                Check text
               </Badge>
+            </Tip>
+          )}
+        </ItemTitle>
+        <ItemDescription className="truncate">
+          <span className="font-medium text-foreground">{job.company}</span>
+          {where && ` · ${where}`}
+          {age && ` · ${age}`}
+        </ItemDescription>
+        {(strength || gap) && (
+          <div className="flex min-w-0 flex-col gap-0.5 text-sm lg:flex-row lg:gap-4">
+            {strength && (
+              <span className="flex min-w-0 items-center gap-1.5 text-success">
+                <CircleCheck className="size-3.5 shrink-0" aria-label="Strength" />
+                <span className="truncate">{strength}</span>
+              </span>
             )}
-            {job.guard_flag && (
-              <Tip content={job.guard_flag} className="max-w-xs">
-                <Badge variant="warning" className="shrink-0">
-                  <ShieldAlert size={12} className="ml-1" />
-                  Check text
-                </Badge>
-              </Tip>
+            {gap && (
+              <span className="flex min-w-0 items-center gap-1.5 text-destructive">
+                <CircleAlert className="size-3.5 shrink-0" aria-label="Gap" />
+                <span className="truncate">{gap}</span>
+              </span>
             )}
           </div>
-          <p className="truncate text-sm text-muted-foreground">
-            <span className="font-medium text-foreground/85">{job.company}</span>
-            {where && ` · ${where}`}
-            {age && ` · ${age}`}
-          </p>
-          {(strength || gap) && (
-            <div className="mt-1 flex min-w-0 flex-col gap-0.5 text-sm lg:flex-row lg:gap-4">
-              {strength && (
-                <span className="flex min-w-0 items-center gap-1.5 text-success dark:text-success">
-                  <CircleCheck size={14} className="shrink-0" aria-label="Strength" />
-                  <span className="truncate">{strength}</span>
-                </span>
-              )}
-              {gap && (
-                <span className="flex min-w-0 items-center gap-1.5 text-destructive dark:text-destructive">
-                  <CircleAlert size={14} className="shrink-0" aria-label="Gap" />
-                  <span className="truncate">{gap}</span>
-                </span>
-              )}
-            </div>
-          )}
-          {note && <div className="mt-2">{note}</div>}
-        </div>
-      </div>
-      {actions && <div className="flex shrink-0 items-center gap-1.5 pl-14 md:pl-0">{actions}</div>}
-    </li>
+        )}
+        {note && <div className="mt-1">{note}</div>}
+      </ItemContent>
+      {actions && (
+        <ItemActions className="basis-full pl-14 md:basis-auto md:pl-0">{actions}</ItemActions>
+      )}
+    </Item>
   );
 }

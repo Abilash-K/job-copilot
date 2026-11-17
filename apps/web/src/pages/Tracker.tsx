@@ -3,12 +3,12 @@ import { Link as RouterLink } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Check, Clock, Download, KanbanSquare } from "lucide-react";
 import { FunnelCard } from "@/components/FunnelCard";
+import { DocLinks } from "@/components/DocLinks";
 import { downloadCsv, logFollowUp, snoozeFollowUp, toCsv } from "@/lib/polish";
 import type { JobStatus } from "@jc/core/browser";
 import { PageHeader } from "@/components/PageHeader";
 import { PageTabs } from "@/components/app/PageTabs";
 import { SelectField } from "@/components/app/Field";
-import { badgeVariant } from "@/components/app/tone";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorNote, Loading } from "@/components/States";
 import { TRACKER_STATUSES, type JobCardRow } from "@/lib/api";
@@ -16,13 +16,13 @@ import { useCards, useSetStatus } from "@/lib/queries";
 import { daysSince, todayIso } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Notice } from "@/components/app/Notice";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 type Tone = "primary" | "secondary" | "success" | "danger" | "default";
 const COLUMNS: { status: JobStatus; label: string; tone: Tone; dot: string }[] = [
   { status: "applied", label: "Applied", tone: "primary", dot: "bg-primary" },
-  { status: "screening", label: "Screening", tone: "primary", dot: "bg-primary/60" },
+  { status: "screening", label: "Screening call", tone: "primary", dot: "bg-primary/60" },
   { status: "interview", label: "Interview", tone: "secondary", dot: "bg-violet-500" },
   { status: "offer", label: "Offer", tone: "success", dot: "bg-success" },
   { status: "rejected", label: "Rejected", tone: "danger", dot: "bg-destructive" },
@@ -33,6 +33,7 @@ const COLUMNS: { status: JobStatus; label: string; tone: Tone; dot: string }[] =
 function FollowUpActions({ job }: { job: JobCardRow }) {
   const qc = useQueryClient();
   const m = useMutation({
+    meta: { errorTitle: "Couldn't update the follow-up" },
     mutationFn: (a: "done" | "snooze" | "stop") =>
       a === "done"
         ? logFollowUp(job.id, 7)
@@ -51,7 +52,7 @@ function FollowUpActions({ job }: { job: JobCardRow }) {
           loading={m.isPending && m.variables === "done"}
           onClick={() => m.mutate("done")}
         >
-          <Check size={14} />
+          <Check />
           Followed up
         </Button>
         <Button
@@ -75,7 +76,6 @@ function FollowUpActions({ job }: { job: JobCardRow }) {
           Stop
         </Button>
       </div>
-      {m.error && <p className="text-xs text-destructive">{(m.error as Error).message}</p>}
     </div>
   );
 }
@@ -85,32 +85,35 @@ function TrackerCard({ job }: { job: JobCardRow }) {
   const due = job.follow_up_on && job.follow_up_on <= todayIso() && job.status === "applied";
   const days = daysSince(job.applied_at);
   return (
-    <Card className="gap-0 py-0">
-      <CardContent className="flex flex-col p-3 gap-3 p-4">
-        <div className="min-w-0">
+    <Card className="gap-3 py-4 shadow-xs">
+      <CardHeader className="gap-1 px-4">
+        <CardTitle className="text-sm leading-snug">
           <RouterLink
             to={`/jobs/${job.id}`}
             state={{ from: "/tracker" }}
-            className="line-clamp-2 text-sm leading-snug font-semibold text-foreground hover:text-primary"
+            className="line-clamp-2 underline-offset-4 hover:underline"
           >
             {job.title}
           </RouterLink>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            {job.company} · {job.channel ?? "—"}
-          </p>
-        </div>
+        </CardTitle>
+        <CardDescription className="truncate text-xs">
+          {job.company} · {job.channel ?? "—"}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 px-4">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <Clock size={12} />
+            <Clock className="size-3" />
             {days === null ? "?" : days === 0 ? "Applied today" : `${days}d since applied`}
           </span>
           {due && (
             <Badge variant="warning">
-              <BellRing size={12} className="ml-1" />
+              <BellRing />
               Follow up
             </Badge>
           )}
         </div>
+        <DocLinks cv={job.cv_pdf_path} cover={job.cover_pdf_path} />
         {due && <FollowUpActions job={job} />}
         {!due && job.status === "applied" && job.follow_up_on && (
           <p className="text-xs text-muted-foreground">
@@ -172,13 +175,15 @@ export function Tracker() {
         <>
           <FunnelCard />
           {followUps > 0 && (
-            <Notice
-              className="mb-5"
-              tone="warning"
-              icon={<BellRing size={20} />}
-              title={`${followUps} follow-up${followUps > 1 ? "s" : ""} due`}
-              description="A short, polite check-in a week after applying keeps you on the recruiter's radar."
-            />
+            <Alert className="mb-5">
+              <BellRing />
+              <AlertTitle>
+                {followUps} follow-up{followUps > 1 ? "s" : ""} due
+              </AlertTitle>
+              <AlertDescription>
+                A short, polite check-in a week after applying keeps you on the recruiter's radar.
+              </AlertDescription>
+            </Alert>
           )}
           {/* Narrow screens: status tabs + list */}
           <div className="lg:hidden">
@@ -210,14 +215,14 @@ export function Tracker() {
               <section
                 key={c.status}
                 aria-label={c.label}
-                className="flex min-h-32 min-w-0 flex-col gap-3 rounded-lg bg-muted p-3 dark:bg-muted/50"
+                className="flex min-h-40 min-w-0 flex-col gap-2 rounded-xl border bg-muted/40 p-2"
               >
-                <h2 className="flex items-center gap-2 px-1 pt-1 text-sm font-semibold text-foreground">
-                  <span className={`size-2 rounded-full ${c.dot}`} />
+                <h2 className="flex items-center gap-2 px-2 py-1.5 text-sm font-medium">
+                  <span aria-hidden className={`size-2 rounded-full ${c.dot}`} />
                   {c.label}
-                  <Badge variant={badgeVariant(c.tone)} className="ml-auto">
+                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">
                     {count(c.status)}
-                  </Badge>
+                  </span>
                 </h2>
                 {rows
                   .filter((r) => r.status === c.status)
@@ -225,7 +230,7 @@ export function Tracker() {
                     <TrackerCard key={j.id} job={j} />
                   ))}
                 {count(c.status) === 0 && (
-                  <p className="px-1 py-4 text-center text-xs text-muted-foreground">None yet</p>
+                  <p className="px-2 py-6 text-center text-xs text-muted-foreground">None yet</p>
                 )}
               </section>
             ))}

@@ -10,7 +10,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SelectField, TextAreaField, TextField } from "@/components/app/Field";
-import { Notice } from "@/components/app/Notice";
 import { markApplied } from "@/lib/api";
 import { plusDaysIso, todayIso } from "@/lib/format";
 
@@ -41,6 +40,10 @@ export function MarkAppliedDialog({
   const [channel, setChannel] = useState("Company site");
   const [notes, setNotes] = useState("");
   const m = useMutation({
+    meta: {
+      errorTitle: "Couldn't mark as applied",
+      success: "Marked as applied. It's in your Tracker.",
+    },
     mutationFn: () => markApplied(jobId, { appliedAt, channel, notes, followUpOn }),
     onSuccess: () => {
       qc.invalidateQueries();
@@ -96,7 +99,6 @@ export function MarkAppliedDialog({
             onValueChange={setNotes}
             placeholder="Referral name, recruiter, anything to remember"
           />
-          {m.error && <Notice tone="danger" description={(m.error as Error).message} />}
         </form>
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>

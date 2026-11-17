@@ -27,34 +27,37 @@ test("Sources: red badges, swap-actor hint, last success, items this week, Apify
   await expect(naukri.getByText("Swap actor")).toBeVisible();
   await expect(naukri.getByRole("link", { name: "Swap the actor in Settings" })).toBeVisible();
   await expect(naukri.getByText("$0.420")).toBeVisible();
-  await expect(naukri.getByText("Items this week")).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Jobs this week" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Last success" })).toBeVisible();
   const linkedin = page.getByTestId("source-linkedin");
   await expect(linkedin.getByText("Blocked", { exact: true })).toBeVisible();
-  await expect(linkedin.getByText("Apify LinkedIn backup takes over")).toBeVisible();
-  // Free source stays healthy alongside the broken ones.
-  await expect(page.getByTestId("source-freehire").getByText("Healthy")).toBeVisible();
+  await expect(linkedin.getByText(/LinkedIn backup takes over/)).toBeVisible();
+  // Free source keeps working alongside the broken ones.
+  await expect(page.getByTestId("source-freehire").getByText("Working")).toBeVisible();
   // Nav badge announces the red sources.
   await expect(
-    page.getByRole("link", { name: /Runs, 2 sources need attention/ }).first(),
+    page.getByRole("link", { name: /Sources, 2 sources need attention/ }).first(),
   ).toBeAttached();
   await expectNoHorizontalScroll(page);
 });
 
-test("Watchlist: Detect ATS fills the form; bulk import detects, reviews and adds", async ({
+test("Companies: find a job board from a careers link; bulk import checks, reviews and adds", async ({
   page,
 }) => {
   await signIn(page);
   const m = await mockBackend(page);
   await page.goto("/settings/watchlist");
+  await page.getByRole("button", { name: "Add companies" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add companies" });
 
-  await page
-    .getByLabel("Careers page URL (optional)")
-    .fill("https://boards.greenhouse.io/fourkites");
-  await page.getByRole("button", { name: "Detect ATS" }).click();
-  await expect(page.getByText(/Found greenhouse board “fourkites”/)).toBeVisible();
-  await expect(page.getByLabel("Board slug")).toHaveValue("fourkites");
+  await dialog.getByRole("tab", { name: "Manual" }).click();
+  await dialog.getByLabel("Careers page link").fill("https://boards.greenhouse.io/fourkites");
+  await dialog.getByRole("button", { name: "Find job board" }).click();
+  await expect(dialog.getByText(/Found greenhouse board “fourkites”/)).toBeVisible();
+  await expect(dialog.getByLabel("Board name")).toHaveValue("fourkites");
 
-  await page
+  await dialog.getByRole("tab", { name: "Paste URLs" }).click();
+  await dialog
     .getByLabel("Careers URLs")
     .fill(
       [
@@ -63,11 +66,11 @@ test("Watchlist: Detect ATS fills the form; bulk import detects, reviews and add
         "https://boards.greenhouse.io/acme",
       ].join("\n"),
     );
-  await expect(page.getByText("3 URLs (max 50)")).toBeVisible();
-  await page.getByRole("button", { name: "Detect all" }).click();
-  const results = page.getByRole("list", { name: "Detection results" });
+  await expect(dialog.getByText(/^3 URLs/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Check links" }).click();
+  const results = dialog.getByRole("list", { name: "Detection results" });
   await expect(results.getByText("No supported ATS found")).toBeVisible();
-  await page.getByRole("button", { name: "Add 2 selected" }).click();
+  await dialog.getByRole("button", { name: "Add 2 selected" }).click();
   await expect.poll(() => m.watchlist.length).toBe(2);
   expect(m.watchlist.map((w) => [w.company, w.ats, w.board_slug])).toEqual([
     ["Valgenesis", "lever", "valgenesis"],
