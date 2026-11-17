@@ -1,11 +1,12 @@
 /**
  * `pnpm runner tailor --job <id>[,<id>…] [--mode full|cover] [--run-id] [--user]` (spec 8, 10).
  * Needs LaTeX, so it runs in GitHub Actions (workflow_dispatch kind=tailor) or locally.
- * Per job: tailorJob() → upload PDFs + .tex to Storage docs/{user}/{job}/… → documents rows →
+ * Per job: tailorJob() → upload PDFs (only) to Storage docs/{user}/{job}/v{n}/… → documents rows →
  * post_tailor score → status "tailored". Progress per job is written to runs.progress for the UI.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  docFileName,
   parseSettings,
   SupabaseRepo,
   tailorJob,
@@ -105,11 +106,12 @@ export async function tailorForUser(opts: {
   const profile = must(
     await db
       .from("profiles")
-      .select("master_resume_tex,weights,filters")
+      .select("master_resume_tex,weights,filters,full_name")
       .eq("user_id", userId)
       .single(),
   ) as {
     master_resume_tex: string | null;
+    full_name?: string | null;
     weights: unknown;
     filters: unknown;
   };
@@ -186,7 +188,7 @@ export async function tailorForUser(opts: {
       );
 
       await setStep(jobId, "saving");
-      const version = await store(db, userId, jobId, runId, result);
+      const version = await store(db, userId, jobId, runId, result, profile.full_name ?? null);
       if (result.postScore) await repo.saveScore(result.postScore);
       if (mode === "full" && ["new", "ranked", "shortlisted"].includes(job.status))
         await db.from("jobs").update({ status: "tailored" }).eq("id", jobId);
@@ -232,23 +234,26 @@ export async function tailorForUser(opts: {
 
 const fmt = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)}%`);
 
-async function upload(db: SupabaseClient, path: string, body: Uint8Array | string, type: string) {
-  const { error } = await db.storage
-    .from("docs")
-    .upload(path, typeof body === "string" ? new Blob([body], { type }) : body, {
-      contentType: type,
-      upsert: true,
-    });
+async function upload(db: SupabaseClient, path: string, body: Uint8Array, type: string) {
+  const { error } = await db.storage.from("docs").upload(path, body, {
+    contentType: type,
+    upsert: true,
+  });
   if (error) throw new Error(`Storage upload ${path}: ${error.message}`);
 }
 
-/** Uploads to docs/{user}/{job}/cv_v{n}.pdf (+ .tex, cover_v{n}.*) and inserts documents rows. */
+/**
+ * Uploads PDFs only (owner's rule) to docs/{user}/{job}/v{n}/FirstName_LastName_Resume.pdf and
+ * …_Cover_Letter.pdf, so the name is right whether the file is previewed or saved, and inserts
+ * documents rows (the LaTeX source stays in documents.tex for the next tailoring round).
+ */
 async function store(
   db: SupabaseClient,
   userId: string,
   jobId: string,
   runId: string,
   r: TailorResult,
+  fullName: string | null,
 ): Promise<number> {
   const { data: prev } = await db
     .from("documents")
@@ -258,7 +263,9 @@ async function store(
     .limit(1)
     .maybeSingle();
   const n = Number(prev?.version ?? 0) + 1;
-  const base = `${userId}/${jobId}`;
+  const base = `${userId}/${jobId}/v${n}`;
+  const cvPath = `${base}/${docFileName(fullName, "cv")}`;
+  const coverPath = `${base}/${docFileName(fullName, "cover_letter")}`;
   const report = {
     before: r.before,
     after: r.after,
@@ -270,8 +277,7 @@ async function store(
   };
   const rows: Record<string, unknown>[] = [];
   if (r.cv) {
-    await upload(db, `${base}/cv_v${n}.pdf`, r.cv.pdf, "application/pdf");
-    await upload(db, `${base}/cv_v${n}.tex`, r.cv.tex, "text/plain");
+    await upload(db, cvPath, r.cv.pdf, "application/pdf");
     rows.push({
       job_id: jobId,
       user_id: userId,
@@ -279,8 +285,8 @@ async function store(
       version: n,
       run_id: runId,
       tex: r.cv.tex,
-      pdf_path: `${base}/cv_v${n}.pdf`,
-      tex_path: `${base}/cv_v${n}.tex`,
+      pdf_path: cvPath,
+      tex_path: null,
       edits: r.cv.edits,
       grounding_report: { dropped: r.cv.dropped, gaps: r.gaps },
       layout_report: { pages: r.cv.pages, trims: r.cv.trims },
@@ -288,8 +294,7 @@ async function store(
       report,
     });
   }
-  await upload(db, `${base}/cover_v${n}.pdf`, r.cover.pdf, "application/pdf");
-  await upload(db, `${base}/cover_v${n}.tex`, r.cover.tex, "text/plain");
+  await upload(db, coverPath, r.cover.pdf, "application/pdf");
   rows.push({
     job_id: jobId,
     user_id: userId,
@@ -298,8 +303,8 @@ async function store(
     run_id: runId,
     tex: r.cover.tex,
     body_text: r.cover.bodyText,
-    pdf_path: `${base}/cover_v${n}.pdf`,
-    tex_path: `${base}/cover_v${n}.tex`,
+    pdf_path: coverPath,
+    tex_path: null,
     grounding_report: { removed: r.cover.removed },
     layout_report: { pages: r.cover.pages, words: r.cover.words },
     report: r.cv ? report : { warnings: r.warnings, models: r.models, requests: r.requests },

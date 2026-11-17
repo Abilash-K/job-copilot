@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { SearchX, ShieldAlert } from "lucide-react";
+import { Filter, SearchX, ShieldAlert } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { LinkButton } from "@/components/LinkButton";
 import { PageHeader } from "@/components/PageHeader";
@@ -12,7 +12,8 @@ import type { FromState } from "@/components/nav";
 import { rescore } from "@/lib/api";
 import { useJob, useSetStatus } from "@/lib/queries";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Notice } from "@/components/app/Notice";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { toast } from "sonner";
 
 export function JobDetail() {
   const { id = "" } = useParams();
@@ -27,10 +28,29 @@ export function JobDetail() {
   const qc = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);
   const re = useMutation({
+    meta: { errorTitle: "Couldn't re-score" },
     mutationFn: () => rescore(id),
+    onSuccess: (r) =>
+      r.outcome === "scored"
+        ? toast.success("Re-scored")
+        : toast.warning("Not re-scored", { description: r.reason ?? r.outcome }),
     onSettled: () => qc.invalidateQueries(),
   });
   const parent = loc.state?.from ?? "/";
+
+  // One-off messages from Add job arrive as toasts, once.
+  const added = loc.state?.added;
+  const scoreNote = loc.state?.score;
+  useEffect(() => {
+    if (added === "merged")
+      toast.info("Already in your list", {
+        description: "The new link was added as another sighting.",
+      });
+    if (scoreNote && scoreNote.outcome !== "scored" && scoreNote.outcome !== "cached")
+      toast.warning("Not scored yet", {
+        description: `${scoreNote.reason ?? scoreNote.error ?? scoreNote.outcome}. It's in Inbox → Waiting; Re-score to try again.`,
+      });
+  }, [added, scoreNote]);
 
   if (q.isLoading)
     return (
@@ -68,40 +88,24 @@ export function JobDetail() {
       </>
     );
   const { job } = q.data;
-  const scoreNote = loc.state?.score;
 
   const notices = [
-    loc.state?.added === "merged" && (
-      <Notice
-        key="merged"
-        tone="info"
-        description="This job was already in your list — the new link was added as another sighting."
-      />
-    ),
-    scoreNote && scoreNote.outcome !== "scored" && scoreNote.outcome !== "cached" && (
-      <Notice
-        key="score"
-        tone="warning"
-        title="Not scored yet"
-        description={`${scoreNote.reason ?? scoreNote.error ?? scoreNote.outcome}. It's in Inbox → Waiting; use Re-score to try again.`}
-      />
-    ),
     job.guard_flag && (
-      <Notice
-        key="guard"
-        tone="warning"
-        icon={<ShieldAlert size={20} />}
-        title="Posting guard"
-        description={`${job.guard_flag}. Hidden text was removed before scoring; read the original posting carefully.`}
-      />
+      <Alert key="guard">
+        <ShieldAlert />
+        <AlertTitle>Check this posting</AlertTitle>
+        <AlertDescription>
+          {job.guard_flag}. Hidden text was removed before scoring; read the original carefully.
+        </AlertDescription>
+      </Alert>
     ),
     job.status === "skipped" && job.status_reason && (
-      <Notice key="skipped" tone="danger" description={job.status_reason} />
+      <Alert key="skipped">
+        <Filter />
+        <AlertTitle>Filtered out</AlertTitle>
+        <AlertDescription>{job.status_reason}</AlertDescription>
+      </Alert>
     ),
-    re.data && re.data.outcome !== "scored" && (
-      <Notice key="re" tone="warning" description={re.data.reason ?? re.data.outcome} />
-    ),
-    re.error && <Notice key="re-err" tone="danger" description={(re.error as Error).message} />,
   ].filter(Boolean);
 
   return (

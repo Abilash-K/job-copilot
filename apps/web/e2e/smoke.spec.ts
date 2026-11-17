@@ -70,7 +70,7 @@ test("signed-in shell: bottom tab bar on mobile, icon rail on desktop, every pag
   await expect(page.getByRole("link", { name: "Add job" })).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Fetch now" })).toHaveCount(1);
 
-  for (const label of ["Shortlist", "Tracker", "Runs", "Settings", "Inbox"]) {
+  for (const label of ["Shortlist", "Tracker", "Sources", "Settings", "Inbox"]) {
     await nav.getByRole("link", { name: label }).click();
     await expect(nav.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1, name: label })).toBeVisible();

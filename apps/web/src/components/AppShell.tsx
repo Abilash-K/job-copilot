@@ -52,6 +52,8 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Logo } from "./app/Logo";
 import { useInstall, useOnline } from "@/lib/pwa";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { supabase } from "@/lib/supabase";
@@ -64,17 +66,12 @@ function OfflineBanner() {
   const online = useOnline();
   if (online) return null;
   return (
-    <div
-      role="status"
-      className="sticky top-2 z-30 mx-auto mt-3 flex w-fit items-center gap-2 rounded-full bg-warning/15 px-4 py-2 text-sm text-warning shadow-sm"
-    >
-      <WifiOff size={16} /> You're offline. Changes will fail until you reconnect.
-    </div>
+    <Alert role="status" className="sticky top-16 z-30 mt-4 md:top-4">
+      <WifiOff />
+      <AlertTitle>You're offline</AlertTitle>
+      <AlertDescription>Changes won't save until you reconnect.</AlertDescription>
+    </Alert>
   );
-}
-
-function BrandMark() {
-  return <img src="/icon.svg" alt="" className="size-8 shrink-0 rounded-md" />;
 }
 
 function UserMenu({
@@ -264,7 +261,7 @@ function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <RouterLink to="/" aria-label="Job Copilot home">
-                <BrandMark />
+                <Logo />
                 <span className="grid leading-tight">
                   <span className="truncate font-semibold">Job Copilot</span>
                   <span className="truncate text-xs text-muted-foreground">
@@ -351,9 +348,9 @@ function DesktopTopBar() {
     : pathname === "/add"
       ? "Add job"
       : pathname === "/settings/search"
-        ? "Search & sources"
+        ? "Job search"
         : pathname === "/settings/watchlist"
-          ? "Watchlist"
+          ? "Companies"
           : null;
   return (
     <header className="hidden h-12 shrink-0 items-center gap-2 border-b px-4 md:flex">
@@ -410,7 +407,7 @@ export function AppShell() {
         <SidebarInset className="min-w-0">
           <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur-lg backdrop-saturate-150 md:hidden">
             <RouterLink to="/" className="flex items-center gap-2">
-              <BrandMark />
+              <Logo />
               <span className="text-base font-bold tracking-tight text-foreground">
                 Job Copilot
               </span>
@@ -432,7 +429,7 @@ export function AppShell() {
             </div>
           </header>
           <DesktopTopBar />
-          <div className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12">
+          <div className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6 md:pb-10 lg:px-8">
             <OfflineBanner />
             <ErrorBoundary resetKey={location.pathname}>
               <Outlet />

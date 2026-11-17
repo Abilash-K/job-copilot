@@ -21,9 +21,21 @@ drops when a Radix trigger wraps them (`asChild`).
 - `progress.tsx`: `indicatorClassName`; `card.tsx`: `min-w-0` so cards never widen a grid on phones;
   `native-select.tsx`: `containerClassName`.
 
-**App helpers** built from shadcn parts (`apps/web/src/components/app/`): `Field` (Label + Input/Textarea/NativeSelect
-with hint and error), `Notice` (Alert with tone icon and action), `PageTabs` (Tabs `line` variant), `Meter`
-(labelled Progress), `Tip` (one-line Tooltip), `Toggles` (labelled Switch/Checkbox), `Spinner`.
+**Feedback:** every action reports through Sonner toasts (one global handler in `main.tsx`; titles come from each
+mutation's `meta.errorTitle` / `meta.success`, messages from `lib/errors.ts`). Pages whose data can't load show an
+Empty state with Retry; form fields show their own validation. No inline error banners.
+
+**Copy:** one vocabulary (`lib/labels.ts`): Résumé, Cover letter, statuses like "New match", "Ready to apply",
+"Screening call". Technical settings live under Settings → Job search → Advanced.
+
+**Flow:** Inbox shows a Getting started checklist until setup is done; each job shows its step
+(Review → Tailor → Apply → Follow up) and what to do next. Applying attaches the résumé + cover letter that were
+sent; the Tracker can preview them. Generated files are PDF only, named `FirstName_LastName_Resume.pdf` /
+`FirstName_LastName_Cover_Letter.pdf`.
+
+**App helpers** built from shadcn parts (`apps/web/src/components/app/`): `Field` (shadcn Field + Input/InputGroup/
+Textarea/NativeSelect), `PageTabs` (Tabs `line` variant), `Meter` (labelled Progress), `Tip` (one-line Tooltip),
+`Toggles` (labelled Switch/Checkbox), `Logo`.
 
 Forms use native date inputs and `NativeSelect` so phones show their own pickers (spec 9.1).
 

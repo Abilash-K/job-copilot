@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { Spinner } from "@/components/app/Spinner";
+import { Spinner } from "@/components/ui/spinner";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
@@ -23,7 +23,7 @@ export function App() {
   if (loading)
     return (
       <div className="grid min-h-dvh place-items-center">
-        <Spinner label="Loading…" />
+        <Spinner className="size-6" />
       </div>
     );
   // A password-reset link may land on "/" (Supabase falls back to the Site URL).

@@ -32,6 +32,9 @@ export interface JobCardRow {
   followed_up_at?: string | null;
   follow_up_count?: number | null;
   application_notes?: string | null;
+  /** PDFs attached to the application (else the latest generated). */
+  cv_pdf_path?: string | null;
+  cover_pdf_path?: string | null;
 }
 
 export interface ScoreDetail {

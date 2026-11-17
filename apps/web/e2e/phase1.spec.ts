@@ -21,8 +21,8 @@ test("add → score detail → shortlist → mark applied → tracker; applied j
   await page.getByRole("button", { name: "Add and score" }).click();
 
   // Score shows 4 dimensions, gaps and a verdict
-  await expect(page.getByRole("heading", { name: "Score breakdown" })).toBeVisible();
-  for (const d of ["Technical skills", "Experience", "Behavioral fit", "Career alignment"])
+  await expect(page.getByRole("heading", { name: "Why it matches" })).toBeVisible();
+  for (const d of ["Skills", "Experience", "Soft skills", "Career fit"])
     await expect(page.getByRole("progressbar", { name: new RegExp(d) })).toBeVisible();
   await expect(page.getByText("No Tableau certification")).toBeVisible();
   await expect(page.getByText("Strong Fit").first()).toBeVisible();
@@ -50,7 +50,7 @@ test("add → score detail → shortlist → mark applied → tracker; applied j
 
   // Gone from the Inbox, present in the Tracker
   await page.goto("/");
-  await expect(page.getByText("No ranked jobs yet")).toBeVisible();
+  await expect(page.getByText("No matches yet")).toBeVisible();
   await page.goto("/tracker");
   await expect(page.getByRole("link", { name: "Business Analyst" }).first()).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -71,7 +71,7 @@ test("settings: master resume zone validator", async ({ page }) => {
   await signIn(page);
   const { profile } = await mockBackend(page);
   await page.goto("/settings");
-  const tex = page.getByLabel("LaTeX source");
+  const tex = page.getByLabel("Résumé (LaTeX)");
   await expect(tex).toBeVisible();
   // The resume is the only source of truth; there is no facts bank editor any more.
   await expect(page.getByLabel("Facts bank (Markdown)")).toHaveCount(0);
@@ -81,9 +81,9 @@ test("settings: master resume zone validator", async ({ page }) => {
   await tex.fill(
     "\\documentclass{article}\n% <EDIT:summary>\nBA with SQL\n% </EDIT:summary>\n% <EDIT:skills>\nSQL\n% </EDIT:skills>",
   );
-  await expect(page.getByText("2 zones: summary, skills")).toBeVisible();
+  await expect(page.getByText("2 editable sections: summary, skills")).toBeVisible();
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await expect(page.getByText(/(Settings|Profile) saved/)).toBeVisible();
   expect(profile.master_resume_tex).toContain("<EDIT:skills>");
   await expectNoHorizontalScroll(page);
 });

@@ -60,14 +60,14 @@ test("Shortlist row → Job detail: tabs, URL-driven Tailored tab, origin stays 
     "aria-selected",
     "true",
   );
-  await expect(page.getByRole("heading", { name: "Score breakdown" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Why it matches" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Mark as applied" })).toBeVisible();
 
   await page.getByRole("tab", { name: "Tailored" }).click();
   await expect(page).toHaveURL(/\?tab=tailored/);
   await expect(page.getByText("No tailored documents yet")).toBeVisible();
   await page.getByRole("tab", { name: "Activity" }).click();
-  await expect(page.getByRole("heading", { name: "Seen on" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Found on" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 
   // Deep link straight into the Tailored tab of a job that has documents.

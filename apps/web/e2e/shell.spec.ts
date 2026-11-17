@@ -19,8 +19,8 @@ test("desktop sidebar: account menu opens, collapses to an icon rail with toolti
     "data-state",
     "collapsed",
   );
-  await page.getByRole("link", { name: /^Runs/ }).hover();
-  await expect(page.getByRole("tooltip", { name: "Runs" })).toBeVisible();
+  await page.getByRole("link", { name: /^Sources/ }).hover();
+  await expect(page.getByRole("tooltip", { name: "Sources" })).toBeVisible();
   // Remembered across reloads.
   await page.reload();
   await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(

@@ -29,18 +29,20 @@ export const SOURCE_NAMES: Record<string, string> = {
   watchlist: "Company career pages",
   linkedin: "LinkedIn",
   adzuna: "Adzuna",
-  freehire: "freehire",
-  "apify-naukri": "Naukri (Apify)",
-  "apify-indeed": "Indeed (Apify)",
-  "apify-wellfound": "Wellfound (Apify)",
-  "apify-linkedin": "LinkedIn backup (Apify)",
-  manual: "Manual",
+  freehire: "Freehire",
+  "apify-naukri": "Naukri",
+  "apify-indeed": "Indeed",
+  "apify-wellfound": "Wellfound",
+  "apify-linkedin": "LinkedIn backup",
+  manual: "Added by you",
 };
 
 // ---------------------------------------------------------------- settings
 
 export interface SettingsBundle {
   userId: string;
+  /** False until search settings have been saved once (onboarding). */
+  saved: boolean;
   settings: AppSettings;
   weights: { technical: number; experience: number; behavioral: number; career: number };
 }
@@ -54,6 +56,7 @@ export async function getSettings(): Promise<SettingsBundle | null> {
   if (!p) return null;
   return {
     userId: p.user_id,
+    saved: p.filters !== null && p.filters !== undefined,
     settings: parseSettings(p.filters),
     weights: p.weights ?? { technical: 30, experience: 25, behavioral: 15, career: 30 },
   };

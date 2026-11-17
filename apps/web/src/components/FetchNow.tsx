@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { CloudDownload } from "lucide-react";
 import { fetchNow, listRuns } from "@/lib/ops";
 import { ago } from "@/lib/format";
+import { toast } from "sonner";
+import { friendlyError } from "@/lib/errors";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/app/Tip";
@@ -16,7 +18,23 @@ const FetchContext = createContext<FetchMutation | null>(null);
 export function FetchNowProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const m = useMutation({
-    mutationFn: () => fetchNow("all"),
+    meta: { errorTitle: "Couldn't start a fetch" },
+    mutationFn: async () => {
+      const r = await fetchNow("all");
+      const started = r.dispatched.flatMap((d) => d.runs);
+      const notes = r.dispatched.flatMap((d) => d.notes);
+      // The server answers 202 even when the GitHub hand-off failed; nothing started = an error.
+      if (!started.length && notes.length) throw new Error(notes.join(" "));
+      return r;
+    },
+    onSuccess: (r) => {
+      const notes = r.dispatched.flatMap((d) => d.notes);
+      if (notes.length)
+        toast.warning("Fetch started, with problems", {
+          description: notes.map(friendlyError).join(" "),
+        });
+      else toast.success("Fetch started", { description: "New jobs appear within a few minutes." });
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: ["runs"] }),
   }) as FetchMutation;
   return <FetchContext.Provider value={m}>{children}</FetchContext.Provider>;

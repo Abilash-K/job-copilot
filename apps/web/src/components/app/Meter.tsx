@@ -4,7 +4,7 @@ import { Progress } from "@/components/ui/progress";
 import type { Tone } from "./tone";
 
 const FILL: Record<Tone, string> = {
-  primary: "bg-primary",
+  primary: "bg-info",
   secondary: "bg-violet-500",
   success: "bg-success",
   warning: "bg-warning",
