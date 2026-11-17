@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
+import { Button, Card, CardBody, CardFooter, Chip, Divider, Tooltip } from "@heroui/react";
+import { ChevronDown, CircleCheck, CircleAlert, Flame, MapPin, ShieldAlert } from "lucide-react";
 import type { JobCardRow } from "@/lib/api";
 import { ago, daysUntil, SOURCE_LABEL } from "@/lib/format";
-import { ScoreRing } from "./ScoreRing";
-import { Tag } from "./Tag";
-import { Icon } from "./Icon";
+import { ScoreCircle, VerdictChip } from "./Score";
 
-/** Figma kit: Horizontal Card (surface fill, 16px radius/padding, H4 title + 12px subtitle). */
 export function JobCard({
   job,
   actions,
@@ -21,79 +20,124 @@ export function JobCard({
   const hot = due !== null && due >= 0 && due <= 7;
   const gaps = job.gaps ?? [];
   const strengths = job.strengths ?? [];
+  const where = job.location ?? job.work_mode;
   return (
-    <article
-      className="flex flex-col gap-3 rounded-2xl bg-surface p-4"
-      aria-labelledby={`t-${job.id}`}
-    >
-      <div className="flex gap-4">
-        <ScoreRing score={job.overall} />
-        <div className="min-w-0 flex-1">
-          <Link
-            to={`/jobs/${job.id}`}
-            id={`t-${job.id}`}
-            className="line-clamp-2 text-sm font-bold text-ink hover:text-highlight"
-          >
-            {job.title}
-          </Link>
-          <p className="mt-1 truncate text-xs text-ink-3">
-            {[job.company, job.location ?? job.work_mode].filter(Boolean).join(" · ")}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {hot && <Tag variant="danger">🔥 {due === 0 ? "closes today" : `${due}d left`}</Tag>}
-            {job.guard_flag && (
-              <Tag variant="warn" title={job.guard_flag}>
-                ⚠ check text
-              </Tag>
-            )}
-            {job.verdict && (
-              <Tag variant={job.verdict === "Excluded" ? "danger" : "default"}>{job.verdict}</Tag>
-            )}
-            {job.sources.map((s) => (
-              <Tag key={s} variant="neutral">
-                {SOURCE_LABEL[s] ?? s}
-              </Tag>
-            ))}
-            <span className="self-center text-[10px] text-ink-4">
-              {ago(job.posted_at ?? job.first_seen)}
-            </span>
+    <Card as="article" shadow="sm" aria-labelledby={`t-${job.id}`} className="h-full">
+      <CardBody className="gap-3 p-4 md:p-5">
+        <div className="flex gap-4">
+          <ScoreCircle score={job.overall} />
+          <div className="min-w-0 flex-1">
+            <RouterLink
+              to={`/jobs/${job.id}`}
+              id={`t-${job.id}`}
+              className="line-clamp-2 text-medium leading-snug font-semibold text-foreground transition-colors hover:text-primary"
+            >
+              {job.title}
+            </RouterLink>
+            <p className="mt-0.5 flex min-w-0 items-center gap-1 text-small text-default-500">
+              <span className="truncate font-medium text-default-700">{job.company}</span>
+              {where && (
+                <>
+                  <MapPin size={13} className="ml-1 shrink-0" />
+                  <span className="truncate">{where}</span>
+                </>
+              )}
+            </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              {job.verdict &&
+                (job.verdict === "Excluded" ? (
+                  <Chip size="sm" variant="flat" color="danger">
+                    Excluded
+                  </Chip>
+                ) : (
+                  <VerdictChip verdict={job.verdict} />
+                ))}
+              {hot && (
+                <Chip
+                  size="sm"
+                  variant="flat"
+                  color="danger"
+                  startContent={<Flame size={12} className="ml-1" />}
+                >
+                  {due === 0 ? "Closes today" : `${due}d left`}
+                </Chip>
+              )}
+              {job.guard_flag && (
+                <Tooltip content={job.guard_flag} className="max-w-xs">
+                  <Chip
+                    size="sm"
+                    variant="flat"
+                    color="warning"
+                    startContent={<ShieldAlert size={12} className="ml-1" />}
+                  >
+                    Check text
+                  </Chip>
+                </Tooltip>
+              )}
+              {job.sources.map((s) => (
+                <Chip
+                  key={s}
+                  size="sm"
+                  variant="bordered"
+                  className="border-small text-default-600"
+                >
+                  {SOURCE_LABEL[s] ?? s}
+                </Chip>
+              ))}
+              <span className="text-tiny text-default-400">
+                {ago(job.posted_at ?? job.first_seen)}
+              </span>
+            </div>
           </div>
         </div>
-      </div>
-      {note}
-      {(gaps.length > 0 || strengths.length > 0) && (
-        <div>
-          <button
-            onClick={() => setMore((m) => !m)}
-            aria-expanded={more}
-            className="flex min-h-11 items-center gap-1 text-xs font-semibold text-highlight"
-          >
-            {more ? "Less" : `Strengths & gaps (${strengths.length}/${gaps.length})`}
-            <Icon name={more ? "arrow-up" : "arrow-down"} size={12} />
-          </button>
-          {more && (
-            <div className="grid gap-3 text-xs leading-5 md:grid-cols-2">
-              <div>
-                <p className="text-[10px] font-bold text-ink-3 uppercase">Strengths</p>
-                <ul className="list-disc pl-4 text-ink-2">
+        {note}
+        {(gaps.length > 0 || strengths.length > 0) && (
+          <div>
+            <Button
+              size="sm"
+              variant="light"
+              color="primary"
+              className="-ml-2 px-2"
+              aria-expanded={more}
+              onPress={() => setMore((m) => !m)}
+              endContent={
+                <ChevronDown
+                  size={14}
+                  className={`transition-transform ${more ? "rotate-180" : ""}`}
+                />
+              }
+            >
+              {more ? "Hide details" : `Strengths ${strengths.length} · Gaps ${gaps.length}`}
+            </Button>
+            {more && (
+              <div className="mt-2 grid gap-3 text-small sm:grid-cols-2">
+                <ul className="flex flex-col gap-1.5 rounded-medium bg-success-50 p-3 dark:bg-success-50/40">
                   {strengths.slice(0, 3).map((s) => (
-                    <li key={s}>{s}</li>
+                    <li key={s} className="flex gap-2 text-success-800 dark:text-success-700">
+                      <CircleCheck size={15} className="mt-0.5 shrink-0" />
+                      {s}
+                    </li>
                   ))}
                 </ul>
-              </div>
-              <div>
-                <p className="text-[10px] font-bold text-error-dark uppercase">Gaps</p>
-                <ul className="list-disc pl-4 text-error-dark">
+                <ul className="flex flex-col gap-1.5 rounded-medium bg-danger-50 p-3 dark:bg-danger-50/40">
                   {gaps.slice(0, 3).map((g) => (
-                    <li key={g}>{g}</li>
+                    <li key={g} className="flex gap-2 text-danger-700">
+                      <CircleAlert size={15} className="mt-0.5 shrink-0" />
+                      {g}
+                    </li>
                   ))}
                 </ul>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
+      </CardBody>
+      {actions && (
+        <>
+          <Divider />
+          <CardFooter className="flex-wrap gap-2 px-4 py-3 md:px-5">{actions}</CardFooter>
+        </>
       )}
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </article>
+    </Card>
   );
 }

@@ -27,6 +27,19 @@ export interface MockJob {
   status_reason: string | null;
 }
 
+/** Password accepted by the mocked `/auth/v1/token?grant_type=password` endpoint. */
+export const GOOD_PASSWORD = "correct-horse-battery";
+
+const fakeUser = (email: string) => ({
+  id: "00000000-0000-0000-0000-000000000001",
+  email,
+  aud: "authenticated",
+  role: "authenticated",
+  app_metadata: { provider: "email" },
+  user_metadata: {},
+  created_at: new Date().toISOString(),
+});
+
 export async function signIn(page: Page) {
   await page.addInitScript(() => {
     const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -53,6 +66,7 @@ export async function signIn(page: Page) {
 
 export async function mockBackend(page: Page) {
   const jobs: MockJob[] = [];
+  const auth: { endpoint: string; body: Record<string, unknown> }[] = [];
   const profile = {
     user_id: "00000000-0000-0000-0000-000000000001",
     full_name: "",
@@ -210,9 +224,34 @@ export async function mockBackend(page: Page) {
       }
       return reply(route, [profile], obj);
     }
+    if (path.startsWith("/auth/v1/")) {
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
+      auth.push({ endpoint: path.slice("/auth/v1/".length), body });
+      if (path === "/auth/v1/token" && param(u, "grant_type") === "password") {
+        if (body.password !== GOOD_PASSWORD)
+          return route.fulfill({
+            status: 400,
+            json: { code: "invalid_credentials", msg: "Invalid login credentials" },
+          });
+        return route.fulfill({
+          json: {
+            access_token: "e2e",
+            refresh_token: "e2e",
+            token_type: "bearer",
+            expires_in: 86400,
+            expires_at: Math.floor(Date.now() / 1000) + 86400,
+            user: fakeUser(String(body.email)),
+          },
+        });
+      }
+      // Email confirmation on: the user is created but no session is returned.
+      if (path === "/auth/v1/signup") return route.fulfill({ json: fakeUser(String(body.email)) });
+      if (path === "/auth/v1/recover") return route.fulfill({ json: {} });
+      if (path === "/auth/v1/logout") return route.fulfill({ status: 204, body: "" });
+    }
     return route.fulfill({ status: 404, json: { message: `unmocked ${req.method()} ${path}` } });
   });
-  return { jobs, profile };
+  return { jobs, profile, auth };
 }
 
 export async function expectNoHorizontalScroll(page: Page) {
