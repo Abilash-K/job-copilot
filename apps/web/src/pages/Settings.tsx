@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { validateZones } from "@jc/core/browser";
 import { PageHeader } from "@/components/PageHeader";
+import { SettingsNav } from "@/components/SettingsNav";
 import { ErrorNote, Loading } from "@/components/States";
 import { useTheme } from "@/components/theme";
 import { useAuth } from "@/lib/auth";
@@ -118,6 +119,7 @@ export function Settings() {
   return (
     <>
       <PageHeader title="Settings" description="Your facts bank, master resume and account." />
+      <SettingsNav />
       {q.isLoading ? (
         <Loading rows={2} />
       ) : q.error ? (

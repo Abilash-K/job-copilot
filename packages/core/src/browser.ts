@@ -4,3 +4,5 @@ export * from "./statuses.js";
 export * from "./resumeZones.js";
 export { verdictFor, type Verdict } from "./triage.js";
 export { latexToText, keywordCoverage } from "./coverage.js";
+export * from "./filters.js";
+export * from "./settings.js";

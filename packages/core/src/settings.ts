@@ -1,6 +1,6 @@
 /** Everything the owner can change in Settings (spec section 14 decision 5), stored in profiles.filters. */
 import { z } from "zod";
-import { FiltersSchema } from "./prefilter.js";
+import { FiltersSchema } from "./filters.js";
 
 const ApifySiteSchema = z.object({
   enabled: z.boolean().default(false),

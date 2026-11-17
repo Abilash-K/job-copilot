@@ -5083,7 +5083,7 @@ function decideIngest(c, existing, appliedPairs = /* @__PURE__ */ new Set()) {
   return { action: "insert", jobKey, fuzzyKey: fk, descriptionHash: descHash };
 }
 
-// packages/core/src/prefilter.ts
+// packages/core/src/filters.ts
 var FiltersSchema = external_exports.object({
   companyBlocklist: external_exports.array(external_exports.object({ name: external_exports.string(), aliases: external_exports.array(external_exports.string()).default([]) })).default([]),
   titleExclude: external_exports.array(external_exports.string()).default(["senior", "lead", "manager", "principal", "sales", "intern"]),
@@ -5095,6 +5095,8 @@ var FiltersSchema = external_exports.object({
   minScoreInInbox: external_exports.number().int().min(0).max(100).default(0),
   maxJobAgeDays: external_exports.number().int().min(1).default(14)
 });
+
+// packages/core/src/prefilter.ts
 var DEFAULT_FILTERS = FiltersSchema.parse({});
 
 // packages/core/src/triage.ts

@@ -1,4 +1,6 @@
 import { useState, type Key } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getSettings } from "@/lib/ops";
 import { Button, Chip, Tab, Tabs } from "@heroui/react";
 import { LinkButton } from "@/components/LinkButton";
 import {
@@ -28,7 +30,14 @@ const EMPTY = {
 
 export function Inbox() {
   const [tab, setTab] = useState<TabKey>("ranked");
-  const ranked = useCards("ranked", INBOX_STATUSES);
+  const rankedAll = useCards("ranked", INBOX_STATUSES);
+  const settings = useQuery({ queryKey: ["settings"], queryFn: getSettings });
+  const minScore = settings.data?.settings.minScoreInInbox ?? 0;
+  // "Minimum score shown in Inbox" (Settings → Search & sources); lower-scored jobs stay out of Ranked.
+  const ranked = {
+    ...rankedAll,
+    data: rankedAll.data?.filter((j) => (j.overall ?? 0) >= minScore),
+  };
   const waiting = useCards("waiting", WAITING_STATUSES);
   const out = useCards("out", ["skipped"]);
   const set = useSetStatus();

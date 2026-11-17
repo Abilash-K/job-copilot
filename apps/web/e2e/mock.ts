@@ -72,8 +72,33 @@ export async function mockBackend(page: Page) {
     full_name: "",
     profile_md: "",
     master_resume_tex: "",
-    weights: null,
+    weights: null as null | Record<string, number>,
+    filters: null as unknown,
   };
+  // Phase 2 state
+  const runs: Record<string, unknown>[] = [];
+  const sourceState: Record<string, unknown>[] = [
+    {
+      source: "freehire",
+      status: "ok",
+      last_run_at: new Date().toISOString(),
+      last_success_at: new Date().toISOString(),
+      last_error: null,
+      consecutive_errors: 0,
+      consecutive_empty: 0,
+    },
+    {
+      source: "linkedin",
+      status: "blocked_in_cloud",
+      last_run_at: new Date().toISOString(),
+      last_success_at: null,
+      last_error: "HTTP 999 from LinkedIn",
+      consecutive_errors: 2,
+      consecutive_empty: 0,
+    },
+  ];
+  const watchlist: Record<string, unknown>[] = [];
+  const dispatches: unknown[] = [];
   const param = (u: URL, k: string) => u.searchParams.get(k);
   const byId = (u: URL) =>
     jobs.find((j) => `eq.${j.id}` === (param(u, "id") ?? param(u, "job_id")));
@@ -181,6 +206,13 @@ export async function mockBackend(page: Page) {
         obj,
       );
     }
+    if (path === "/rest/v1/job_sources" && !param(u, "job_id") && !param(u, "id")) {
+      return reply(
+        route,
+        [{ source: "freehire" }, { source: "freehire" }, { source: "watchlist" }],
+        obj,
+      );
+    }
     if (path === "/rest/v1/job_sources") {
       const j = byId(u);
       return reply(
@@ -249,9 +281,67 @@ export async function mockBackend(page: Page) {
       if (path === "/auth/v1/recover") return route.fulfill({ json: {} });
       if (path === "/auth/v1/logout") return route.fulfill({ status: 204, body: "" });
     }
+    if (path === "/functions/v1/dispatch-run") {
+      dispatches.push(req.postDataJSON());
+      const run = {
+        id: `run-${runs.length + 1}`,
+        kind: "fetch",
+        trigger: "manual",
+        status: "queued",
+        sources: ["linkedin", "adzuna", "freehire"],
+        started_at: new Date().toISOString(),
+        finished_at: null,
+        stats: null,
+        progress: {},
+        log: null,
+      };
+      runs.unshift(run);
+      return route.fulfill({
+        status: 202,
+        json: {
+          dispatched: [
+            {
+              userId: profile.user_id,
+              runs: [{ id: run.id, sources: run.sources, via: "github-actions" }],
+              notes: [],
+            },
+          ],
+        },
+      });
+    }
+    if (path === "/rest/v1/runs") return reply(route, runs, obj);
+    if (path === "/rest/v1/source_state") return reply(route, sourceState, obj);
+    if (path === "/rest/v1/apify_spend")
+      return reply(route, [{ source: "apify-naukri", cost_usd: 0.42 }], obj);
+    if (path === "/rest/v1/llm_usage") return reply(route, [{ requests: 7 }], obj);
+    if (path === "/rest/v1/watchlist") {
+      if (req.method() === "POST") {
+        const body = req.postDataJSON();
+        for (const r of Array.isArray(body) ? body : [body])
+          watchlist.push({
+            id: `w${watchlist.length + 1}`,
+            last_polled: null,
+            last_error: null,
+            careers_url: null,
+            ...r,
+          });
+        return route.fulfill({ status: 201, body: "" });
+      }
+      if (req.method() === "PATCH") {
+        const w = watchlist.find((x) => `eq.${x.id}` === param(u, "id"));
+        if (w) Object.assign(w, req.postDataJSON());
+        return route.fulfill({ status: 204, body: "" });
+      }
+      if (req.method() === "DELETE") {
+        const i = watchlist.findIndex((x) => `eq.${x.id}` === param(u, "id"));
+        if (i >= 0) watchlist.splice(i, 1);
+        return route.fulfill({ status: 204, body: "" });
+      }
+      return reply(route, watchlist, obj);
+    }
     return route.fulfill({ status: 404, json: { message: `unmocked ${req.method()} ${path}` } });
   });
-  return { jobs, profile, auth };
+  return { jobs, profile, auth, runs, sourceState, watchlist, dispatches };
 }
 
 export async function expectNoHorizontalScroll(page: Page) {

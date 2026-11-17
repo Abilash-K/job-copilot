@@ -6,7 +6,9 @@ import { supabase } from "@/lib/supabase";
 import { Login } from "@/pages/Login";
 import { ResetPassword } from "@/pages/ResetPassword";
 import { SetupNotice } from "@/pages/SetupNotice";
-import { Runs } from "@/pages/Placeholders";
+import { Runs } from "@/pages/Runs";
+import { SearchSettings } from "@/pages/SearchSettings";
+import { Watchlist } from "@/pages/Watchlist";
 import { Inbox } from "@/pages/Inbox";
 import { AddJob } from "@/pages/AddJob";
 import { JobDetail } from "@/pages/JobDetail";
@@ -39,6 +41,8 @@ export function App() {
           <Route path="tracker" element={<Tracker />} />
           <Route path="runs" element={<Runs />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="settings/search" element={<SearchSettings />} />
+          <Route path="settings/watchlist" element={<Watchlist />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       ) : (

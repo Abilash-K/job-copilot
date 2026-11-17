@@ -2,25 +2,11 @@
  * Deterministic pre-filter (spec section 7 step 2 + section 14 decision 5). No LLM cost.
  * Every skip records the rule that caught it so the "Filtered out" tab can explain and restore.
  */
-import { z } from "zod";
 import { normaliseCompany } from "./dedupe.js";
+import { FiltersSchema, type Filters } from "./filters.js";
 
-export const FiltersSchema = z.object({
-  companyBlocklist: z
-    .array(z.object({ name: z.string(), aliases: z.array(z.string()).default([]) }))
-    .default([]),
-  titleExclude: z
-    .array(z.string())
-    .default(["senior", "lead", "manager", "principal", "sales", "intern"]),
-  titleRequired: z.array(z.string()).default(["analyst"]),
-  maxYearsRequired: z.number().int().min(0).default(4),
-  locations: z.array(z.string()).default(["chennai", "india", "remote"]),
-  skills: z.array(z.string()).default([]),
-  minKeywordOverlap: z.number().min(0).max(1).default(0.1),
-  minScoreInInbox: z.number().int().min(0).max(100).default(0),
-  maxJobAgeDays: z.number().int().min(1).default(14),
-});
-export type Filters = z.infer<typeof FiltersSchema>;
+export { FiltersSchema, type Filters };
+
 export const DEFAULT_FILTERS: Filters = FiltersSchema.parse({});
 
 export interface PrefilterJob {

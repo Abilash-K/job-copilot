@@ -19,6 +19,8 @@ export default defineConfig({
       // Fake project: the smoke test never talks to Supabase.
       VITE_SUPABASE_URL: "http://127.0.0.1:54321",
       VITE_SUPABASE_ANON_KEY: "e2e-anon-key",
+      // Pin flags so a developer's local .env can't change what the tests see.
+      VITE_AUTH_GOOGLE: "false",
     },
   },
 });
