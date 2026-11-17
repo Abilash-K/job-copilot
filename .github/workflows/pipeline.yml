@@ -69,6 +69,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: npm i -g vercel@65
+      # Prebuilt deploys need no git history. Dropping it stops Vercel from matching the commit author
+      # against the Hobby team ("commit author doesn't have access to this team").
+      - name: Detach from git metadata
+        run: rm -rf .git
       - name: Pull Vercel project settings + env
         run: vercel pull --yes --environment=${{ env.PROD == 'true' && 'production' || 'preview' }} --token="$VERCEL_TOKEN"
       - name: Build (prebuilt, so only green commits ship)
