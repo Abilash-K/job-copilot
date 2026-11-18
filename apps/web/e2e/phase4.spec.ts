@@ -26,7 +26,7 @@ test("Sources: red badges, swap-actor hint, last success, items this week, Apify
   const naukri = page.getByTestId("source-apify-naukri");
   await expect(naukri.getByText("Swap actor")).toBeVisible();
   await expect(naukri.getByRole("link", { name: "Swap the actor in Settings" })).toBeVisible();
-  await expect(naukri.getByText("$0.420")).toBeVisible();
+  await expect(naukri.getByText("$0.42")).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Jobs this week" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Last success" })).toBeVisible();
   const linkedin = page.getByTestId("source-linkedin");

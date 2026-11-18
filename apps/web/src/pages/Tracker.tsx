@@ -22,8 +22,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 type Tone = "primary" | "secondary" | "success" | "danger" | "default";
 const COLUMNS: { status: JobStatus; label: string; tone: Tone; dot: string }[] = [
   { status: "applied", label: "Applied", tone: "primary", dot: "bg-primary" },
-  { status: "screening", label: "Screening call", tone: "primary", dot: "bg-primary/60" },
-  { status: "interview", label: "Interview", tone: "secondary", dot: "bg-violet-500" },
+  { status: "screening", label: "Screening call", tone: "primary", dot: "bg-primary/70" },
+  { status: "interview", label: "Interview", tone: "secondary", dot: "bg-primary/40" },
   { status: "offer", label: "Offer", tone: "success", dot: "bg-success" },
   { status: "rejected", label: "Rejected", tone: "danger", dot: "bg-destructive" },
   { status: "withdrawn", label: "Withdrawn", tone: "default", dot: "bg-muted-foreground" },

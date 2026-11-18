@@ -90,14 +90,14 @@ export function JobRow({
         {(strength || gap) && (
           <div className="flex min-w-0 flex-col gap-0.5 text-sm lg:flex-row lg:gap-4">
             {strength && (
-              <span className="flex min-w-0 items-center gap-1.5 text-success">
-                <CircleCheck className="size-3.5 shrink-0" aria-label="Strength" />
+              <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                <CircleCheck className="size-3.5 shrink-0 text-success" aria-label="Strength" />
                 <span className="truncate">{strength}</span>
               </span>
             )}
             {gap && (
-              <span className="flex min-w-0 items-center gap-1.5 text-destructive">
-                <CircleAlert className="size-3.5 shrink-0" aria-label="Gap" />
+              <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                <CircleAlert className="size-3.5 shrink-0 text-destructive" aria-label="Gap" />
                 <span className="truncate">{gap}</span>
               </span>
             )}

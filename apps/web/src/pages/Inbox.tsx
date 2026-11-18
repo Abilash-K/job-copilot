@@ -22,7 +22,6 @@ import { TRACKER_STATUSES, WAITING_STATUSES, type JobCardRow } from "@/lib/api";
 import { todayIso } from "@/lib/format";
 import { useCards, useSetStatus } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 type TabKey = "ranked" | "waiting" | "out";
@@ -51,10 +50,8 @@ export function Inbox() {
   const tabTitle = (_key: TabKey, label: string, count?: number) => (
     <div className="flex items-center gap-2">
       <span>{label}</span>
-      {count !== undefined && (
-        <Badge variant="secondary" className="h-5 min-w-5 rounded-full px-1.5 tabular-nums">
-          {count}
-        </Badge>
+      {!!count && (
+        <span className="font-mono text-xs text-muted-foreground tabular-nums">{count}</span>
       )}
     </div>
   );

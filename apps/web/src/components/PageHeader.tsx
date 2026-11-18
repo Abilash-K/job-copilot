@@ -42,7 +42,7 @@ export function PageHeader({
         </Button>
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
+        <h1 className="truncate text-xl font-medium md:text-2xl">{title}</h1>
         {description && (
           <div className="mt-1 truncate text-sm text-muted-foreground">{description}</div>
         )}

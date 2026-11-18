@@ -152,18 +152,11 @@ const countLabel = (to: string, label: string, n?: number) =>
         : `${label}, ${n}`;
 
 const BADGE_CLASS = (to: string) =>
-  to === "/tracker"
-    ? "bg-warning text-warning-foreground"
-    : to === "/runs"
-      ? "bg-destructive text-white"
-      : "bg-primary text-primary-foreground";
+  to === "/runs" ? "bg-destructive text-white" : "bg-primary text-primary-foreground";
 
-/** Sidebar count badges: Inbox stays a plain number; Tracker/Runs keep their alert colours. */
+/** Sidebar counts stay plain numbers; a broken source adds one small red dot. */
 const SIDEBAR_BADGE: Record<string, string> = {
-  "/tracker":
-    "bg-warning text-warning-foreground peer-hover/menu-button:text-warning-foreground peer-data-[active=true]/menu-button:text-warning-foreground",
-  "/runs":
-    "bg-destructive text-white peer-hover/menu-button:text-white peer-data-[active=true]/menu-button:text-white",
+  "/runs": "gap-1.5 before:size-1.5 before:rounded-full before:bg-destructive before:content-['']",
 };
 
 /** Nav icon with its count badge (Tracker: follow-ups due in warning colour; Runs: red sources). */
@@ -184,7 +177,7 @@ function NavIcon({
       {!!n && (
         <span
           className={cn(
-            "absolute -top-1.5 -right-2 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] leading-none font-semibold ring-2 ring-background",
+            "absolute -top-1.5 -right-2 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[11px] leading-none font-medium ring-2 ring-background",
             BADGE_CLASS(to),
           )}
         >
@@ -263,7 +256,7 @@ function AppSidebar({
               <RouterLink to="/" aria-label="Job Copilot home">
                 <Logo />
                 <span className="grid leading-tight">
-                  <span className="truncate font-semibold">Job Copilot</span>
+                  <span className="truncate font-medium">Job Copilot</span>
                   <span className="truncate text-xs text-muted-foreground">
                     Find · tailor · track
                   </span>
@@ -313,7 +306,10 @@ function AppSidebar({
                     {!!n && (
                       <SidebarMenuBadge
                         aria-hidden
-                        className={cn("rounded-full px-1.5", SIDEBAR_BADGE[to])}
+                        className={cn(
+                          "font-mono text-xs text-muted-foreground tabular-nums",
+                          SIDEBAR_BADGE[to],
+                        )}
                       >
                         {n > 99 ? "99+" : n}
                       </SidebarMenuBadge>
@@ -408,9 +404,7 @@ export function AppShell() {
           <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur-lg backdrop-saturate-150 md:hidden">
             <RouterLink to="/" className="flex items-center gap-2">
               <Logo />
-              <span className="text-base font-bold tracking-tight text-foreground">
-                Job Copilot
-              </span>
+              <span className="text-base font-medium text-foreground">Job Copilot</span>
             </RouterLink>
             <div className="ml-auto flex items-center gap-1">
               <FetchNowIconButton placement="bottom" />

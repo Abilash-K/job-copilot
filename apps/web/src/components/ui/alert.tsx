@@ -9,7 +9,7 @@ const alertVariants = cva(
       variant: {
         default: "bg-card text-card-foreground",
         destructive:
-          "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 [&>svg]:text-current",
+          "bg-card text-destructive *:data-[slot=alert-description]:text-muted-foreground [&>svg]:text-current",
         // App additions: tinted status alerts.
         info: "border-info/30 bg-info/5 text-foreground [&>svg]:text-info",
         success: "border-success/30 bg-success/5 text-foreground [&>svg]:text-success",

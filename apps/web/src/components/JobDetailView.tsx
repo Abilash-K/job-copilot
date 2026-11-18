@@ -8,7 +8,6 @@ import { JobActionBar, type JobActions } from "./JobActionBar";
 import { PageTabs } from "./app/PageTabs";
 import { JobSteps } from "./JobSteps";
 import { Meter } from "./app/Meter";
-import { scoreTone } from "./Score";
 import { SectionCard } from "./SectionCard";
 import { TailoredPanel } from "./TailoredPanel";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +25,7 @@ export const JOB_TABS = ["overview", "tailored", "description", "activity"] as c
 export type JobTab = (typeof JOB_TABS)[number];
 
 const gateColor = (v: string) =>
-  v === "PASS" ? "success" : v === "FAIL" ? "danger" : ("warning" as const);
+  v === "PASS" ? "default" : v === "FAIL" ? "danger" : ("warning" as const);
 
 function Bullets({ items, dot }: { items: string[]; dot: string }) {
   return (
@@ -59,7 +58,7 @@ function Overview({ data }: { data: JobDetail }) {
             <Meter
               key={k}
               value={score[k]}
-              tone={scoreTone(score[k])}
+              tone="primary"
               valueLabel={score[k]}
               aria-label={`${label} ${score[k]} of 100`}
               label={

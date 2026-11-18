@@ -58,8 +58,11 @@ export function FunnelCard() {
           <h2>This week vs your plan</h2>
         </CardTitle>
         <CardDescription>
-          Last 4 weeks: {pct(sum.screenRate)} of applications got a screen, {pct(sum.interviewRate)}{" "}
-          of screens an interview.
+          {sum.screenRate === null
+            ? "Screen and interview rates show once you've applied"
+            : sum.interviewRate === null
+              ? `Last 4 weeks: ${pct(sum.screenRate)} of applications got a screen`
+              : `Last 4 weeks: ${pct(sum.screenRate)} of applications got a screen, ${pct(sum.interviewRate)} of screens an interview`}
         </CardDescription>
         <CardAction>
           <Button variant="ghost" size="sm" asChild>
@@ -74,7 +77,7 @@ export function FunnelCard() {
               <div className="flex items-baseline justify-between">
                 <span className="text-sm text-muted-foreground">{t.label}</span>
                 <span className="text-sm tabular-nums">
-                  <span className="text-2xl font-semibold">{t.value}</span>
+                  <span className="text-2xl font-medium">{t.value}</span>
                   <span className="text-muted-foreground"> / {t.target}</span>
                 </span>
               </div>

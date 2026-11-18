@@ -18,15 +18,6 @@ export function verdictTone(verdict: string): Tone {
   return "danger";
 }
 
-const STROKE: Record<Tone, string> = {
-  success: "stroke-success",
-  primary: "stroke-info",
-  warning: "stroke-warning",
-  danger: "stroke-destructive",
-  secondary: "stroke-muted-foreground",
-  default: "stroke-muted-foreground",
-};
-
 const SIZES = {
   sm: { box: "size-11", value: "text-sm" },
   md: { box: "size-14", value: "text-base" },
@@ -63,10 +54,10 @@ export function ScoreCircle({
           strokeWidth="3"
           strokeLinecap="round"
           strokeDasharray={`${(v / 100) * c} ${c}`}
-          className={STROKE[scoreTone(score)]}
+          className={score === null ? "stroke-muted-foreground" : "stroke-foreground"}
         />
       </svg>
-      <span className={cn("font-semibold text-foreground tabular-nums", SIZES[size].value)}>
+      <span className={cn("font-medium text-foreground tabular-nums", SIZES[size].value)}>
         {score ?? "–"}
       </span>
     </div>

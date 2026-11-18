@@ -91,7 +91,7 @@ function Stat({
     <Card className="gap-3">
       <CardHeader>
         <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-2xl font-semibold tabular-nums">{value}</CardTitle>
+        <CardTitle className="text-2xl font-medium tabular-nums">{value}</CardTitle>
       </CardHeader>
       {(progress !== undefined || hint) && (
         <CardFooter className="flex-col items-stretch gap-2 text-xs text-muted-foreground">
@@ -162,7 +162,7 @@ function SourceRow({ h, enabled, spend }: { h: SourceHealth; enabled: boolean; s
       </TableCell>
       <TableCell className="text-right tabular-nums">{h.itemsThisWeek}</TableCell>
       <TableCell className="text-right text-muted-foreground tabular-nums">
-        {spend !== undefined ? `$${spend.toFixed(3)}` : "—"}
+        {spend === undefined ? "—" : spend > 0 && spend < 0.005 ? "<$0.01" : `$${spend.toFixed(2)}`}
       </TableCell>
     </TableRow>
   );
