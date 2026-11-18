@@ -27,8 +27,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:functions
-      - name: Edge Function bundle is committed and up to date
-        run: git diff --exit-code -- supabase/functions packages/core/src/generated
+      - name: Function bundles (Edge + Vercel api/run.js) are committed and up to date
+        run: git diff --exit-code -- supabase/functions packages/core/src/generated api
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check

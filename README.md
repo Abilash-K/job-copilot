@@ -10,7 +10,8 @@ apps/web/          React 18 + Vite + Tailwind 4 + shadcn/ui (new-york, Radix), S
 packages/core/     jobKey + postingGuard (exact ports), dedupe, prefilter, triage scoring, coverage, pipeline
 packages/sources/  JobSource contract (implementations in Phase 1–2)
 packages/llm/      OpenRouter client: free-model fallback chains, JSON mode, Zod validation + one retry
-runner/            CLI used by GitHub Actions and locally: `pnpm runner ping|models|fetch|rank|tailor`; LaTeX compile
+runner/            fetch/rank/tailor orchestration; CLI (`pnpm runner ping|models|fetch|rank|tailor`), Vercel Function entry (src/vercel.ts)
+api/run.js         GENERATED Vercel Function (`pnpm build:functions`): fetch/rank runs, one invocation per source
 templates/         resume.cls (fixed), cover letter template, example master resume
 supabase/          migrations (schema + RLS + storage), Edge Functions; functions-src/ = shared TS bundled into them
 prompts/           LLM prompts (score, tailor_cv, reviewer, grounding_audit, cover_letter); `pnpm gen:prompts` embeds them
@@ -43,6 +44,22 @@ pnpm build:functions                                   # bundles shared TS into 
 supabase secrets set OPENROUTER_API_KEY=… MODEL_TRIAGE=… OPENROUTER_APP_URL=https://<your-app>.pages.dev
 supabase functions deploy jobs
 ```
+
+**Fetch & rank runs** run as the Vercel Function `api/run.js`, deployed with the web app. `dispatch-run`
+(pg_cron schedules and **Fetch now**) starts one run per source, so each source gets its own 5-minute budget
+(Hobby) and a slow source can't hold up the others. A source that runs out of time keeps its recency window,
+so the next run covers what it missed. Only one run ranks at a time (a lease), so parallel runs never spend
+the LLM budget twice. Setup:
+
+```sh
+openssl rand -hex 32                                     # → RUNNER_SECRET, used on both sides
+# Vercel (Production env): RUNNER_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENROUTER_API_KEY,
+#   MODEL_TRIAGE, OPENROUTER_APP_URL, ADZUNA_APP_ID, ADZUNA_APP_KEY, APIFY_TOKEN, APIFY_MONTHLY_BUDGET_USD
+supabase secrets set RUNNER_URL=https://<your-app>.vercel.app RUNNER_SECRET=…
+```
+
+Until `RUNNER_URL` is set, `dispatch-run` keeps using the GitHub Actions runner, so the switch can be made at any time.
+`api/run.js` is committed (CI fails if it's stale): run `pnpm build:functions` after changing the runner or sources.
 
 **Tailoring** (Phase 3): needs LaTeX, so it runs in the GitHub Actions runner (`kind=tailor`, dispatched by
 the app's **Tailor** button through `dispatch-run`) or locally with `pnpm runner tailor --job <id>[,<id>] [--mode cover]`.

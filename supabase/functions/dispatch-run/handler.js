@@ -7966,6 +7966,7 @@ var APIFY_SOURCES = ["apify-naukri", "apify-indeed", "apify-wellfound"];
 var ALL_SOURCES = ["watchlist", ...FREE_SOURCES, ...APIFY_SOURCES];
 var FALLBACKS = { linkedin: "apify-linkedin" };
 var RED_AFTER = 2;
+var RANK_LEASE = "rank";
 var monthKey = (d = /* @__PURE__ */ new Date()) => d.toISOString().slice(0, 7);
 var dayIST = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
 function supabaseLedger(db, userId, runId) {
@@ -8210,9 +8211,13 @@ async function runForUser(opts) {
       const days = since ? Math.max(1, Math.ceil((Date.now() - since) / 864e5)) : settings.maxJobAgeDays;
       const postedWithinDays = Math.min(days, settings.maxJobAgeDays);
       const codes = /* @__PURE__ */ new Set();
+      let truncated = false;
       src.resetRun?.();
       for (const q2 of queriesFor(id)) {
-        if (outOfTime()) break;
+        if (outOfTime()) {
+          truncated = true;
+          break;
+        }
         let raws = [];
         try {
           raws = await src.search({
@@ -8231,6 +8236,10 @@ async function runForUser(opts) {
         }
         st.fetched += raws.length;
         for (const raw of raws) {
+          if (outOfTime()) {
+            truncated = true;
+            break;
+          }
           const r = await ingestRaw(repo, toInput(raw), {
             filters: settings,
             detail: src.detail ? async () => toInput(await src.detail(raw)) : void 0
@@ -8249,7 +8258,7 @@ async function runForUser(opts) {
       await db.from("source_state").update({
         status: h.status,
         last_run_at: (/* @__PURE__ */ new Date()).toISOString(),
-        ...h.success ? {
+        ...h.success && !truncated ? {
           last_success_at: (/* @__PURE__ */ new Date()).toISOString(),
           last_window_end: new Date(t0).toISOString()
         } : {},
@@ -8259,8 +8268,9 @@ async function runForUser(opts) {
         runs_today: runsToday + 1,
         runs_today_date: today
       }).eq("user_id", userId).eq("source", id);
+      if (truncated) st.truncated = true;
       log(
-        `${id}: fetched ${st.fetched}, new ${st.new}, dupes ${st.dupes}, filtered ${st.filtered}, errors ${st.errors.length} \u2192 ${h.status}`
+        `${id}: fetched ${st.fetched}, new ${st.new}, dupes ${st.dupes}, filtered ${st.filtered}, errors ${st.errors.length} \u2192 ${h.status}${truncated ? " (out of time; window kept for the next run)" : ""}`
       );
       return h.status;
     } finally {
@@ -8304,13 +8314,25 @@ async function runForUser(opts) {
     await progress().catch(() => {
     });
   }
-  if (opts.llm && !outOfTime()) {
+  const rankLease = opts.llm && !outOfTime() ? (await db.rpc("claim_source", { p_user: userId, p_source: RANK_LEASE, ttl_seconds: 900 })).data : false;
+  if (opts.llm && !outOfTime() && !rankLease) log("rank: another run is ranking, skipped");
+  if (opts.llm && rankLease)
+    try {
+      await rank(opts.llm);
+    } finally {
+      await db.rpc("release_source", { p_user: userId, p_source: RANK_LEASE });
+    }
+  const anyErrors = Object.values(result.sources).some((s) => s.errors.length);
+  await progress(anyErrors ? "done_with_errors" : "done");
+  return result;
+  async function rank(llm) {
     const { data: waiting } = await db.from("jobs").select("id").eq("user_id", userId).eq("status", "new").order("first_seen").limit(200);
     const ids = [.../* @__PURE__ */ new Set([...newIds, ...(waiting ?? []).map((w) => w.id)])];
     if (ids.length) {
-      result.rank = await rankJobs(repo, opts.llm, ids, {
+      result.rank = await rankJobs(repo, llm, ids, {
         batchSize: settings.llmBatchSize,
         reserve: async (n) => {
+          if (outOfTime()) return 0;
           const { data, error } = await db.rpc("reserve_llm_requests", {
             p_user: userId,
             p_n: n,
@@ -8325,9 +8347,6 @@ async function runForUser(opts) {
       );
     }
   }
-  const anyErrors = Object.values(result.sources).some((s) => s.errors.length);
-  await progress(anyErrors ? "done_with_errors" : "done");
-  return result;
 }
 
 // supabase/functions-src/dispatch.ts
@@ -8359,6 +8378,18 @@ async function githubDispatch(env, inputs, fetchImpl) {
   if (res.status !== 204)
     throw new Error(
       `GitHub dispatch failed: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`
+    );
+}
+async function vercelDispatch(env, body, fetchImpl) {
+  if (!env.RUNNER_SECRET) throw new Error("RUNNER_SECRET is not set");
+  const res = await fetchImpl(`${env.RUNNER_URL.replace(/\/+$/, "")}/api/run`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RUNNER_SECRET}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (res.status !== 202)
+    throw new Error(
+      `Runner dispatch failed: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`
     );
 }
 async function dispatch(opts) {
@@ -8410,29 +8441,67 @@ async function dispatch(opts) {
         );
       }
     }
-    if (toRunner.length || kind === "rank") {
+    const insertRun = async (sources) => {
       const { data: run2, error } = await opts.admin.from("runs").insert({
         user_id: userId,
         kind,
         trigger,
         status: "queued",
-        sources: toRunner,
+        sources,
         started_at: (/* @__PURE__ */ new Date()).toISOString()
       }).select("id").single();
-      if (error) return { status: 500, body: { error: error.message } };
+      if (error) throw new Error(error.message);
+      return run2.id;
+    };
+    const failRun = (id, e) => opts.admin.from("runs").update({
+      status: "failed",
+      log: e.message,
+      finished_at: (/* @__PURE__ */ new Date()).toISOString()
+    }).eq("id", id);
+    if (opts.env.RUNNER_URL) {
+      const jobs = kind === "rank" ? [null] : toRunner;
+      try {
+        await Promise.all(
+          jobs.map(async (source) => {
+            const id = await insertRun(source ? [source] : []);
+            try {
+              await vercelDispatch(
+                opts.env,
+                {
+                  kind,
+                  run_id: id,
+                  user_id: userId,
+                  trigger,
+                  ...source ? { source } : {}
+                },
+                f
+              );
+              runs.push({ id, sources: source ? [source] : [], via: "vercel" });
+            } catch (e) {
+              await failRun(id, e);
+              notes.push(e.message);
+            }
+          })
+        );
+      } catch (e) {
+        return { status: 500, body: { error: e.message } };
+      }
+    } else if (toRunner.length || kind === "rank") {
+      let id;
+      try {
+        id = await insertRun(toRunner);
+      } catch (e) {
+        return { status: 500, body: { error: e.message } };
+      }
       try {
         await githubDispatch(
           opts.env,
-          { kind, sources: toRunner.join(",") || "all", run_id: run2.id, user_id: userId },
+          { kind, sources: toRunner.join(",") || "all", run_id: id, user_id: userId },
           f
         );
-        runs.push({ id: run2.id, sources: toRunner, via: "github-actions" });
+        runs.push({ id, sources: toRunner, via: "github-actions" });
       } catch (e) {
-        await opts.admin.from("runs").update({
-          status: "failed",
-          log: e.message,
-          finished_at: (/* @__PURE__ */ new Date()).toISOString()
-        }).eq("id", run2.id);
+        await failRun(id, e);
         notes.push(e.message);
       }
     }

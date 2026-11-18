@@ -13,6 +13,7 @@ export default tseslint.config(
       "design/**",
       "**/playwright-report/**",
       "supabase/functions/**",
+      "api/run.js",
       "scripts/deno-smoke.ts",
       "tools/**",
     ],

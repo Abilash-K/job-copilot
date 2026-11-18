@@ -11,8 +11,9 @@
     "@jc/core": "workspace:*",
     "@jc/llm": "workspace:*",
     "@jc/sources": "workspace:*",
-    "zod": "^3.25.0",
-    "@supabase/supabase-js": "^2"
+    "@supabase/supabase-js": "^2",
+    "@vercel/functions": "3.11.3",
+    "zod": "^3.25.0"
   },
   "exports": {
     "./orchestrate": "./src/orchestrate.ts"

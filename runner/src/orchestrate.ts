@@ -39,6 +39,8 @@ export const ALL_SOURCES: SourceId[] = ["watchlist", ...FREE_SOURCES, ...APIFY_S
 export const FALLBACKS: Partial<Record<SourceId, SourceId>> = { linkedin: "apify-linkedin" };
 /** Runs in a row with 0 results or a total failure before a source is flagged red (spec Phase 4). */
 export const RED_AFTER = 2;
+/** source_state row used as the ranking lock (not a real source; the UI only lists SOURCE_IDS). */
+export const RANK_LEASE = "rank";
 
 export interface RunEnv {
   ADZUNA_APP_ID?: string;
@@ -59,6 +61,8 @@ export interface SourceStats {
   fallbackFor?: SourceId;
   /** Health status written for this source at the end of the run. */
   status?: string;
+  /** Ran out of time before every query was ingested (the next run picks up the rest). */
+  truncated?: boolean;
 }
 
 export interface RunResult {
@@ -278,7 +282,7 @@ export async function runForUser(opts: {
   env: RunEnv;
   fetch?: FetchLike;
   log?: (line: string) => void;
-  /** Stop starting new work after this many ms (Edge Function wall-clock). */
+  /** Stop starting new work after this many ms (Edge Function / Vercel Function wall-clock). */
   deadlineMs?: number;
   /** Job store override (tests use the in-memory repo). */
   repo?: Repo;
@@ -442,9 +446,15 @@ export async function runForUser(opts: {
       const postedWithinDays = Math.min(days, settings.maxJobAgeDays);
 
       const codes = new Set<string>();
+      // Out of time before every query was ingested: keep the recency window where it was, so the next
+      // run covers what this one didn't reach (re-seen jobs just dedupe).
+      let truncated = false;
       (src as { resetRun?: () => void }).resetRun?.();
       for (const q of queriesFor(id)) {
-        if (outOfTime()) break;
+        if (outOfTime()) {
+          truncated = true;
+          break;
+        }
         let raws: RawJob[] = [];
         try {
           raws = await src.search({
@@ -463,6 +473,10 @@ export async function runForUser(opts: {
         }
         st.fetched += raws.length;
         for (const raw of raws) {
+          if (outOfTime()) {
+            truncated = true;
+            break;
+          }
           const r = await ingestRaw(repo, toInput(raw), {
             filters: settings,
             detail: src.detail ? async () => toInput(await src.detail!(raw)) : undefined,
@@ -484,7 +498,7 @@ export async function runForUser(opts: {
         .update({
           status: h.status,
           last_run_at: new Date().toISOString(),
-          ...(h.success
+          ...(h.success && !truncated
             ? {
                 last_success_at: new Date().toISOString(),
                 last_window_end: new Date(t0).toISOString(),
@@ -498,8 +512,9 @@ export async function runForUser(opts: {
         })
         .eq("user_id", userId)
         .eq("source", id);
+      if (truncated) st.truncated = true;
       log(
-        `${id}: fetched ${st.fetched}, new ${st.new}, dupes ${st.dupes}, filtered ${st.filtered}, errors ${st.errors.length} → ${h.status}`,
+        `${id}: fetched ${st.fetched}, new ${st.new}, dupes ${st.dupes}, filtered ${st.filtered}, errors ${st.errors.length} → ${h.status}${truncated ? " (out of time; window kept for the next run)" : ""}`,
       );
       return h.status;
     } finally {
@@ -547,8 +562,26 @@ export async function runForUser(opts: {
     await progress().catch(() => {});
   }
 
-  // Rank: this run's new jobs plus anything still waiting from earlier runs.
-  if (opts.llm && !outOfTime()) {
+  // Rank: this run's new jobs plus anything still waiting from earlier runs. Fetch runs can run in
+  // parallel (one Vercel Function per source), so ranking takes a lease: only one run ranks at a time,
+  // and anything it doesn't reach waits for the next run.
+  const rankLease =
+    opts.llm && !outOfTime()
+      ? ((await db.rpc("claim_source", { p_user: userId, p_source: RANK_LEASE, ttl_seconds: 900 }))
+          .data as boolean)
+      : false;
+  if (opts.llm && !outOfTime() && !rankLease) log("rank: another run is ranking, skipped");
+  if (opts.llm && rankLease)
+    try {
+      await rank(opts.llm);
+    } finally {
+      await db.rpc("release_source", { p_user: userId, p_source: RANK_LEASE });
+    }
+  const anyErrors = Object.values(result.sources).some((s) => s.errors.length);
+  await progress(anyErrors ? "done_with_errors" : "done");
+  return result;
+
+  async function rank(llm: LlmLike) {
     const { data: waiting } = await db
       .from("jobs")
       .select("id")
@@ -558,9 +591,10 @@ export async function runForUser(opts: {
       .limit(200);
     const ids = [...new Set([...newIds, ...(waiting ?? []).map((w) => w.id as string)])];
     if (ids.length) {
-      result.rank = await rankJobs(repo, opts.llm, ids, {
+      result.rank = await rankJobs(repo, llm, ids, {
         batchSize: settings.llmBatchSize,
         reserve: async (n) => {
+          if (outOfTime()) return 0; // the rest stay "new" and are ranked by the next run
           const { data, error } = await db.rpc("reserve_llm_requests", {
             p_user: userId,
             p_n: n,
@@ -575,7 +609,4 @@ export async function runForUser(opts: {
       );
     }
   }
-  const anyErrors = Object.values(result.sources).some((s) => s.errors.length);
-  await progress(anyErrors ? "done_with_errors" : "done");
-  return result;
 }

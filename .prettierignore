@@ -7,6 +7,7 @@ playwright-report/
 design/
 packages/core/src/generated/
 supabase/functions/*/handler.js
+api/run.js
 tools/fixtures/
 .vercel/
 .claude/

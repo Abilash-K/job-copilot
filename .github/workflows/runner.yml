@@ -1,5 +1,7 @@
-# Runner (spec sections 3 and 10). Dispatched by the Edge Function `dispatch-run`
-# (pg_cron schedules and the "Fetch now" button) or by hand. Same code as `pnpm runner` locally.
+# Runner (spec sections 3 and 10). Same code as `pnpm runner` locally.
+# - tailor: always runs here (needs LaTeX), dispatched by `dispatch-run` from the app's Tailor button.
+# - fetch/rank: run on Vercel (api/run.js) once the Edge Function secret RUNNER_URL is set; until then
+#   `dispatch-run` sends them here. Still handy by hand (Actions → Runner → Run workflow).
 name: Runner
 on:
   workflow_dispatch:
