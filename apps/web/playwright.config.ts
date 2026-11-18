@@ -5,7 +5,9 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: "http://127.0.0.1:5199" },
+  // The app is IST-first (follow-up dates, funnel weeks, LLM budget day are IST), and the specs seed
+  // IST dates. Pin the browser clock's zone so CI (UTC) doesn't fail between 18:30 and 24:00 UTC.
+  use: { baseURL: "http://127.0.0.1:5199", timezoneId: "Asia/Kolkata" },
   projects: [
     { name: "pixel-5", use: { ...devices["Pixel 5"] } },
     { name: "iphone-13", use: { ...devices["iPhone 13"] } },
