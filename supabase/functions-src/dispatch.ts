@@ -1,8 +1,11 @@
 /**
  * Edge Function "dispatch-run" (spec sections 3, 4.1, 10, 11).
  *   Called by pg_cron (header X-Cron-Secret) or by the app's "Fetch now" (user JWT).
- *   - "watchlist" runs here (plain JSON feeds; saves GitHub Actions minutes), in the background after responding.
- *   - every other source is handed to the GitHub Actions runner via workflow_dispatch.
+ *   - "watchlist" runs here (plain JSON feeds), in the background after responding.
+ *   - every other fetch source, and rank runs, go to the Vercel Function /api/run (RUNNER_URL): one run and
+ *     one invocation per source, so each gets its own 5-minute budget. Without RUNNER_URL they fall back to
+ *     the GitHub Actions runner (workflow_dispatch).
+ *   - tailoring needs LaTeX, so it always goes to GitHub Actions.
  *   - Apify budget is re-checked here before dispatching (the runner checks again per call).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -48,6 +51,20 @@ async function githubDispatch(env: Env, inputs: Record<string, string>, fetchImp
   if (res.status !== 204)
     throw new Error(
       `GitHub dispatch failed: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`,
+    );
+}
+
+/** POST /api/run on the Vercel deployment; it answers 202 and keeps running in the background. */
+async function vercelDispatch(env: Env, body: Record<string, string>, fetchImpl: typeof fetch) {
+  if (!env.RUNNER_SECRET) throw new Error("RUNNER_SECRET is not set");
+  const res = await fetchImpl(`${env.RUNNER_URL!.replace(/\/+$/, "")}/api/run`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RUNNER_SECRET}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.status !== 202)
+    throw new Error(
+      `Runner dispatch failed: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`,
     );
 }
 
@@ -123,7 +140,7 @@ export async function dispatch(opts: {
       }
     }
 
-    if (toRunner.length || kind === "rank") {
+    const insertRun = async (sources: string[]) => {
       const { data: run, error } = await opts.admin
         .from("runs")
         .insert({
@@ -131,28 +148,69 @@ export async function dispatch(opts: {
           kind,
           trigger,
           status: "queued",
-          sources: toRunner,
+          sources,
           started_at: new Date().toISOString(),
         })
         .select("id")
         .single();
-      if (error) return { status: 500, body: { error: error.message } };
+      if (error) throw new Error(error.message);
+      return run.id as string;
+    };
+    const failRun = (id: string, e: unknown) =>
+      opts.admin
+        .from("runs")
+        .update({
+          status: "failed",
+          log: (e as Error).message,
+          finished_at: new Date().toISOString(),
+        })
+        .eq("id", id);
+
+    if (opts.env.RUNNER_URL) {
+      // One run per source (rank: one run, no sources), all started in parallel.
+      const jobs: (string | null)[] = kind === "rank" ? [null] : toRunner;
+      try {
+        await Promise.all(
+          jobs.map(async (source) => {
+            const id = await insertRun(source ? [source] : []);
+            try {
+              await vercelDispatch(
+                opts.env,
+                {
+                  kind,
+                  run_id: id,
+                  user_id: userId,
+                  trigger,
+                  ...(source ? { source } : {}),
+                },
+                f,
+              );
+              runs.push({ id, sources: source ? [source] : [], via: "vercel" });
+            } catch (e) {
+              await failRun(id, e);
+              notes.push((e as Error).message);
+            }
+          }),
+        );
+      } catch (e) {
+        return { status: 500, body: { error: (e as Error).message } };
+      }
+    } else if (toRunner.length || kind === "rank") {
+      let id: string;
+      try {
+        id = await insertRun(toRunner);
+      } catch (e) {
+        return { status: 500, body: { error: (e as Error).message } };
+      }
       try {
         await githubDispatch(
           opts.env,
-          { kind, sources: toRunner.join(",") || "all", run_id: run.id, user_id: userId },
+          { kind, sources: toRunner.join(",") || "all", run_id: id, user_id: userId },
           f,
         );
-        runs.push({ id: run.id, sources: toRunner, via: "github-actions" });
+        runs.push({ id, sources: toRunner, via: "github-actions" });
       } catch (e) {
-        await opts.admin
-          .from("runs")
-          .update({
-            status: "failed",
-            log: (e as Error).message,
-            finished_at: new Date().toISOString(),
-          })
-          .eq("id", run.id);
+        await failRun(id, e);
         notes.push((e as Error).message);
       }
     }

@@ -353,3 +353,33 @@ describe("LinkedIn → Apify backup when blocked in the cloud", () => {
     expect(db.state("apify-linkedin")!.status).toBe("budget_paused");
   });
 });
+
+describe("time budget and parallel runs (Vercel Functions)", () => {
+  it("out of time mid-source: keeps the recency window so the next run covers the rest", async () => {
+    const slow = fakeSource("adzuna", async () => {
+      await new Promise((r) => setTimeout(r, 30));
+      return [job("adzuna", 1), job("adzuna", 2)];
+    });
+    const r = await run(["adzuna"], { adzuna: slow }, { deadlineMs: 10 });
+    expect(r.sources.adzuna!.truncated).toBe(true);
+    expect(db.state("adzuna")!.last_window_end).toBeUndefined();
+    expect(db.state("adzuna")!.locked).toBe(false);
+
+    const full = await run(["adzuna"], { adzuna: ok("adzuna") });
+    expect(full.sources.adzuna!.truncated).toBeUndefined();
+    expect(db.state("adzuna")!.last_window_end).toBeTruthy();
+  });
+
+  it("only one run ranks at a time: a second run skips ranking instead of double-spending", async () => {
+    db.tables.source_state!.push({ user_id: "u1", source: "rank", locked: true });
+    const lines: string[] = [];
+    const r = await run(
+      ["adzuna"],
+      { adzuna: ok("adzuna") },
+      { llm: {} as never, log: (l) => lines.push(l) },
+    );
+    expect(r.rank).toBeNull();
+    expect(lines).toContain("rank: another run is ranking, skipped");
+    expect(db.state("rank")!.locked).toBe(true); // someone else's lease is left alone
+  });
+});

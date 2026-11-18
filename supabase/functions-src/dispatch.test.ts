@@ -9,6 +9,7 @@ const J2 = "22222222-2222-4222-8222-222222222222";
 function fakeAdmin(ownedIds: string[]) {
   const inserts: Record<string, unknown>[] = [];
   const updates: Record<string, unknown>[] = [];
+  let seq = 0;
   const builder = (table: string) => {
     const state: { op?: string; row?: Record<string, unknown>; ids?: string[] } = {};
     const b: Record<string, unknown> = {
@@ -19,8 +20,9 @@ function fakeAdmin(ownedIds: string[]) {
       update: (row: Record<string, unknown>) => ((state.op = "update"), updates.push(row), b),
       single: async () => {
         inserts.push({ table, ...state.row });
-        return { data: { id: "run-1" }, error: null };
+        return { data: { id: `run-${++seq}` }, error: null };
       },
+      maybeSingle: async () => ({ data: null, error: null }),
       then: (res: (v: unknown) => unknown) =>
         res(
           table === "jobs"
@@ -92,5 +94,85 @@ describe("dispatch kind=tailor", () => {
     });
     expect(r.status).toBe(502);
     expect(updates[0]).toMatchObject({ status: "failed" });
+  });
+});
+
+describe("dispatch kind=fetch|rank → Vercel /api/run (RUNNER_URL set)", () => {
+  const venv = { RUNNER_URL: "https://jc.example.com/", RUNNER_SECRET: "s3cret" };
+  const capture = (status = 202) => {
+    const calls: { url: string; auth: string; body: Record<string, string> }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      calls.push({
+        url,
+        auth: new Headers(init.headers).get("authorization") ?? "",
+        body: JSON.parse(String(init.body)),
+      });
+      return new Response(null, { status });
+    }) as unknown as typeof fetch;
+    return { calls, fetchImpl };
+  };
+
+  it("starts one run and one invocation per source, in parallel", async () => {
+    const { admin, inserts } = fakeAdmin([]);
+    const { calls, fetchImpl } = capture();
+    const r = await dispatch({
+      raw: { kind: "fetch", sources: ["linkedin", "adzuna"] },
+      admin,
+      userId: "u1",
+      env: venv,
+      fetchImpl,
+    });
+    expect(r.status).toBe(202);
+    expect(inserts.map((i) => i.sources)).toEqual([["linkedin"], ["adzuna"]]);
+    expect(calls.map((c) => c.url)).toEqual([
+      "https://jc.example.com/api/run",
+      "https://jc.example.com/api/run",
+    ]);
+    expect(calls[0]!.auth).toBe("Bearer s3cret");
+    expect(calls.map((c) => c.body.source).sort()).toEqual(["adzuna", "linkedin"]);
+    expect(calls[0]!.body).toMatchObject({ kind: "fetch", user_id: "u1", trigger: "manual" });
+    expect(
+      (r.body as { dispatched: { runs: { via: string }[] }[] }).dispatched[0]!.runs.every(
+        (x) => x.via === "vercel",
+      ),
+    ).toBe(true);
+  });
+
+  it("kind=rank is a single run with no source", async () => {
+    const { admin, inserts } = fakeAdmin([]);
+    const { calls, fetchImpl } = capture();
+    await dispatch({ raw: { kind: "rank" }, admin, userId: "u1", env: venv, fetchImpl });
+    expect(inserts).toHaveLength(1);
+    expect(calls[0]!.body).toMatchObject({ kind: "rank" });
+    expect(calls[0]!.body.source).toBeUndefined();
+  });
+
+  it("a refused invocation marks only that run failed and is reported", async () => {
+    const { admin, updates } = fakeAdmin([]);
+    const { fetchImpl } = capture(401);
+    const r = await dispatch({
+      raw: { kind: "fetch", sources: ["freehire"] },
+      admin,
+      userId: "u1",
+      env: venv,
+      fetchImpl,
+    });
+    expect(r.status).toBe(202);
+    expect(updates[0]).toMatchObject({ status: "failed" });
+    expect(JSON.stringify(r.body)).toMatch(/Runner dispatch failed: HTTP 401/);
+  });
+
+  it("without RUNNER_URL, still falls back to GitHub Actions", async () => {
+    const { admin } = fakeAdmin([]);
+    const { calls, fetchImpl } = capture(204);
+    await dispatch({
+      raw: { kind: "fetch", sources: ["linkedin", "adzuna"] },
+      admin,
+      userId: "u1",
+      env,
+      fetchImpl,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toMatch(/api\.github\.com\/repos\/o\/r\/actions\/workflows\/runner\.yml/);
   });
 });
